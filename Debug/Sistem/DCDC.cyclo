@@ -1,0 +1,14 @@
+../Sistem/DCDC.c:17:6:DCDC_init	1
+../Sistem/DCDC.c:93:10:DCDC_MPPT_test	2
+../Sistem/DCDC.c:102:9:DCDC_routine	7
+../Sistem/DCDC.c:121:6:DCDC_OnOff	2
+../Sistem/DCDC.c:127:6:DCDC_currentRamp	1
+../Sistem/DCDC.c:161:6:DCDC_idle	1
+../Sistem/DCDC.c:166:6:DCDC_race	1
+../Sistem/DCDC.c:176:6:DCDC_print_config	1
+../Sistem/DCDC.c:181:6:DCDC_ADC_setup	1
+../Sistem/DCDC.c:187:6:DCDC_reg_reset	1
+../Sistem/DCDC.c:192:6:DCDC_InputVoltageLimit	1
+../Sistem/DCDC.c:197:6:DCDC_precharge_enable	1
+../Sistem/DCDC.c:202:6:DCDC_Purge	1
+../Sistem/DCDC.c:208:6:DCDC_Purge2	4

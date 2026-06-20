@@ -1,0 +1,4 @@
+../Sistem/timing_utils.c:55:6:TIMUT_stopwatch_set_time_mark	1
+../Sistem/timing_utils.c:65:10:TIMUT_stopwatch_update	1
+../Sistem/timing_utils.c:83:9:TIMUT_stopwatch_has_X_ms_passed	2
+../Sistem/timing_utils.c:121:9:TIMUT_stopwatch_has_another_X_ms_passed	3
