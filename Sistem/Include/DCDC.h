@@ -96,6 +96,10 @@ void DCDC_precharge_enable(void);
 //krmiljenje purge ventila namesto stat pina
 void DCDC_Purge(void);
 
+void DCDC_Purge2(void);
+
+void DCDC_UI_READ(void);
+
 
 
 #endif /* INCLUDE_DCDC_H_ */

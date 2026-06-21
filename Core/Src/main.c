@@ -33,7 +33,7 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-
+#define PRINT_PERIOD 1000UL
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -104,12 +104,16 @@ int main(void)
   while (1)
   {
     /* USER CODE END WHILE */
-
-	  //opcija 1 -> purge na timer
-	  if(TIMUT_stopwatch_has_X_ms_passed(&stopwatch1, 5000)){
-		  DCDC_Purge();
+	  DCDC_UI_READ();
+	  DCDC_routine();
+	  /*
+	  DCDC_Purge2();
+	  if(TIMUT_stopwatch_has_X_ms_passed(&stopwatch1, PRINT_PERIOD)){
+		  DCDC_print_config();
+		  DCDC_UI_READ();
 		  TIMUT_stopwatch_set_time_mark(&stopwatch1);
 	  }
+	  */
 
 	  //opcija 2 -> purge, ko tok pade
 	  /*

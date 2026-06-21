@@ -49,11 +49,11 @@ void DCDC_init(I2C_HandleTypeDef *i2c_h){
 	//bq25756e_configure_watchdog_timer(&DCDC_handle_t, 0b01);
 	bq25756e_configure_charge_safety_timer(&DCDC_handle_t, false, 0b10, false);	//izklopimo timer (potrebene za razne litijeve celice)
 	bq25756e_configure_watchdog_timer_reset(&DCDC_handle_t, true);	//ponastavimo watchdog timer, nastavitev ni več pomembna ker smo ga na začetku izklopili
-	bq25756e_enable_pins(&DCDC_handle_t, false, true, true, false, false, false, false, false);	//nastavitev ichg, ilim, pg in stat pinov
+	bq25756e_enable_pins(&DCDC_handle_t, false, true, true, false, false, false, true, false);	//nastavitev ichg, ilim, pg in stat pinov
 	bq25756e_set_pfm_mode(&DCDC_handle_t, false);	//izklopimo pulse frequency modulation (uporaba misljena samo pri lažjih bremenitvah <2A)
 	bq25756e_set_ts_pin_function(&DCDC_handle_t, false);	//izklopimo termično regulacijo za polnjenje
 	bq25756e_configure_adc(&DCDC_handle_t, true, false, 0b10, false, false);	//nastavimo ADC za meritve
-	//bq25756e_enable_charge(&DCDC_handle_t);
+	bq25756e_enable_charge(&DCDC_handle_t);
 	//zakomenitrano, iz previdnosti bq25756e_set_ce_pin(&DCDC_handle_t, false);	//izklopimo CE pin
 
 	bq25756e_print_charger_config(&DCDC_handle_t, true);
@@ -103,6 +103,13 @@ uint16_t DCDC_MPPT_test(){
 }
 
 uint8_t DCDC_routine(void){
+	//preveri ce se je polnjenje zastekalo
+	if(bq25756e_get_vbat_adc(&DCDC_handle_t) < 11000){
+		DCDC_OnOff(0);
+		HAL_Delay(500);
+		DCDC_OnOff(1);
+	}
+
 	//preleti registre in preveri če je prišlo do napake
 	if(bq25756e_get_vac_adc(&DCDC_handle_t) < 6500){
 		return InputUV;
@@ -204,7 +211,7 @@ void DCDC_precharge_enable(void){
 
 void DCDC_Purge(void){
 	bq25756e_enable_pins(&DCDC_handle_t, false, true, true, false, false, false, true, false);
-	HAL_Delay(100);
+	HAL_Delay(PURGE_LENGTH);
 	bq25756e_enable_pins(&DCDC_handle_t, false, true, true, false, false, false, false, false);
 }
 
@@ -214,18 +221,22 @@ void DCDC_Purge2(void){
 	//2. pristop: predpostavimo da je celica ob prvem zagonu v takem stanju da za določeno nap. zagotovi naziven tok....
 
 	if(TIMUT_stopwatch_has_X_ms_passed(&stopwatch_purge, MIN_PURGE_PERIOD)){
-		if(bq25756e_get_vac_adc(&DCDC_handle_t) < 7500){
-			if(bq25756e_get_iac_adc(&DCDC_handle_t) < 3500){
-				bq25756e_enable_pins(&DCDC_handle_t, false, true, true, false, false, false, true, false);
-				HAL_Delay(PURGE_LENGTH);
+		//if(bq25756e_get_vac_adc(&DCDC_handle_t) < 7500){
+			//if(bq25756e_get_iac_adc(&DCDC_handle_t) < 3500){
 				bq25756e_enable_pins(&DCDC_handle_t, false, true, true, false, false, false, false, false);
+				HAL_Delay(PURGE_LENGTH);
+				bq25756e_enable_pins(&DCDC_handle_t, false, true, true, false, false, false, true, false);
 				TIMUT_stopwatch_set_time_mark(&stopwatch_purge);
-			}
-		}
+			//}
+		//}
 	}
+}
 
-
-
+void DCDC_UI_READ(void){
+	uint16_t InputCurrent = bq25756e_get_iac_adc(&DCDC_handle_t);
+	uint16_t InputVoltage = bq25756e_get_vac_adc(&DCDC_handle_t);
+	uint16_t OutputCurrent = bq25756e_get_ibat_adc(&DCDC_handle_t);
+	uint16_t OutputVoltage = bq25756e_get_vbat_adc(&DCDC_handle_t);
 }
 
 
