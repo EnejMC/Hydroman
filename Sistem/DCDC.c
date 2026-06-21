@@ -49,11 +49,11 @@ void DCDC_init(I2C_HandleTypeDef *i2c_h){
 	//bq25756e_configure_watchdog_timer(&DCDC_handle_t, 0b01);
 	bq25756e_configure_charge_safety_timer(&DCDC_handle_t, false, 0b10, false);	//izklopimo timer (potrebene za razne litijeve celice)
 	bq25756e_configure_watchdog_timer_reset(&DCDC_handle_t, true);	//ponastavimo watchdog timer, nastavitev ni več pomembna ker smo ga na začetku izklopili
-	bq25756e_enable_pins(&DCDC_handle_t, false, true, true, false, false, false, false, false);	//nastavitev ichg, ilim, pg in stat pinov
+	bq25756e_enable_pins(&DCDC_handle_t, false, true, true, false, false, false, true, false);	//nastavitev ichg, ilim, pg in stat pinov
 	bq25756e_set_pfm_mode(&DCDC_handle_t, false);	//izklopimo pulse frequency modulation (uporaba misljena samo pri lažjih bremenitvah <2A)
 	bq25756e_set_ts_pin_function(&DCDC_handle_t, false);	//izklopimo termično regulacijo za polnjenje
 	bq25756e_configure_adc(&DCDC_handle_t, true, false, 0b10, false, false);	//nastavimo ADC za meritve
-	//bq25756e_enable_charge(&DCDC_handle_t);
+	bq25756e_enable_charge(&DCDC_handle_t);
 	//zakomenitrano, iz previdnosti bq25756e_set_ce_pin(&DCDC_handle_t, false);	//izklopimo CE pin
 
 	bq25756e_print_charger_config(&DCDC_handle_t, true);
@@ -104,15 +104,30 @@ uint16_t DCDC_MPPT_test(){
 
 uint8_t DCDC_routine(void){
 	//preleti registre in preveri če je prišlo do napake
-	if(bq25756e_get_vac_adc(&DCDC_handle_t) < 6500){
+	static uint16_t vac = 0;
+	static uint16_t iac = 0;
+	static uint16_t vbat = 0;
+	static uint16_t ibat = 0;
+	vac = bq25756e_get_vac_adc(&DCDC_handle_t);
+	iac = bq25756e_get_iac_adc(&DCDC_handle_t);
+	vbat = bq25756e_get_vbat_adc(&DCDC_handle_t);
+	ibat = bq25756e_get_ibat_adc(&DCDC_handle_t);
+
+	if(vac < 6500){
 		return InputUV;
-	} else if (bq25756e_get_vac_adc(&DCDC_handle_t) > 14000){
+	} else if (vac > 14000){
 		return InputOV;
-	} else if (bq25756e_get_iac_adc(&DCDC_handle_t)> 6000){
+	} else if (iac > 6000){
 		return InputOC;
-	} else if (bq25756e_get_vbat_adc(&DCDC_handle_t) < 11000){
+	} else if (vbat < 11000){
+		/*
+		//Včasih se polnjenje zašteka, rešimo tako da ciklamo onoff
+		 DCDC_OnOff(0);
+		 HAL_Delay(500);
+		 DCDC_OnOff(1);
+		 */
 		return CapUV;
-	} else if (bq25756e_get_vbat_adc(&DCDC_handle_t) > 13000){
+	} else if (vbat > 13000){
 		return CapOV;
 	} else if (0x01 & bq25756e_get_fault_status(&DCDC_handle_t)){
 		return NapakaIC;
@@ -129,13 +144,6 @@ void DCDC_OnOff(uint8_t OnOff){
 
 void DCDC_currentRamp(uint16_t koncni_tok, uint16_t slope){
 	//ideja: funckijo kličemo večkrat, ko je enkrat trenutna vrednost enaka željeni, funkcija vrne 1
-
-
-
-
-
-
-
 	//prva verzija, vrejetno ne bi delovala pravilno puščam zaradi arhiviranja zase
 #if 0
 	//CurrentRamp, blocking mode, da ne obremenimo celice preveč sunkovito
@@ -203,29 +211,40 @@ void DCDC_precharge_enable(void){
 }
 
 void DCDC_Purge(void){
-	bq25756e_enable_pins(&DCDC_handle_t, false, true, true, false, false, false, true, false);
-	HAL_Delay(100);
-	bq25756e_enable_pins(&DCDC_handle_t, false, true, true, false, false, false, false, false);
+	//Purganje na osnovi pretečenega časa
+	static uint8_t purging = 0;
+	if(TIMUT_stopwatch_has_X_ms_passed(&stopwatch_purge, MIN_PURGE_PERIOD)){
+		bq25756e_enable_pins(&DCDC_handle_t, false, true, true, false, false, false, false, false);
+		TIMUT_stopwatch_set_time_mark(&stopwatch_purge);
+		purging = 1;
+	}
+	if(purging && TIMUT_stopwatch_has_X_ms_passed(&stopwatch_purge, PURGE_LENGTH)){
+		bq25756e_enable_pins(&DCDC_handle_t, false, true, true, false, false, false, true, false);
+		TIMUT_stopwatch_set_time_mark(&stopwatch_purge);
+		purging = 0;
+	}
 }
 
 void DCDC_Purge2(void){
 	//1. pristop: glede na dano karakteristiko celice, vpišemo pogoje za purge
-
 	//2. pristop: predpostavimo da je celica ob prvem zagonu v takem stanju da za določeno nap. zagotovi naziven tok....
+	//3. pristop: iz testiranja vemo da naj bi celica obremenjenemu motorju po daljsem času zagotovila zadosti toka, tudi da se kondenzatorji napolnejo nazaj, torej purge naredimo vsakič ko napetost kondijev pade pod določen nivo
+
+	static uint8_t purging = 0;
 
 	if(TIMUT_stopwatch_has_X_ms_passed(&stopwatch_purge, MIN_PURGE_PERIOD)){
 		if(bq25756e_get_vac_adc(&DCDC_handle_t) < 7500){
-			if(bq25756e_get_iac_adc(&DCDC_handle_t) < 3500){
-				bq25756e_enable_pins(&DCDC_handle_t, false, true, true, false, false, false, true, false);
-				HAL_Delay(PURGE_LENGTH);
+			if(bq25756e_get_iac_adc(&DCDC_handle_t) < 4000){
 				bq25756e_enable_pins(&DCDC_handle_t, false, true, true, false, false, false, false, false);
+				purging = 1;
 				TIMUT_stopwatch_set_time_mark(&stopwatch_purge);
 			}
 		}
+	} else if (purging && TIMUT_stopwatch_has_X_ms_passed(&stopwatch_purge, PURGE_LENGTH)){
+		bq25756e_enable_pins(&DCDC_handle_t, false, true, true, false, false, false, true, false);
+		purging = 0;
+		TIMUT_stopwatch_set_time_mark(&stopwatch_purge);
 	}
-
-
-
 }
 
 

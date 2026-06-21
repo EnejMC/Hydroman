@@ -57,6 +57,22 @@ void Error_Handler(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
+#define SPI_CSN_Pin GPIO_PIN_0
+#define SPI_CSN_GPIO_Port GPIOB
+#define SPI_CE_Pin GPIO_PIN_1
+#define SPI_CE_GPIO_Port GPIOB
+#define SPI_IRQ_Pin GPIO_PIN_2
+#define SPI_IRQ_GPIO_Port GPIOB
+#define cell_short_Pin GPIO_PIN_12
+#define cell_short_GPIO_Port GPIOB
+#define purge_valve_Pin GPIO_PIN_13
+#define purge_valve_GPIO_Port GPIOB
+#define I2C2_int_Pin GPIO_PIN_14
+#define I2C2_int_GPIO_Port GPIOB
+#define BMS_fault_Pin GPIO_PIN_15
+#define BMS_fault_GPIO_Port GPIOB
+#define DCDC__CE_Pin GPIO_PIN_6
+#define DCDC__CE_GPIO_Port GPIOB
 
 /* USER CODE BEGIN Private defines */
 
