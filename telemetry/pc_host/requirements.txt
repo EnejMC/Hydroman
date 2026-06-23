@@ -1,0 +1,2 @@
+pyserial>=3.5
+opendaq>=3.0
