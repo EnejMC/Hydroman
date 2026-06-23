@@ -37,7 +37,7 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 #define MIN_PURGE_PERIOD 10000
-#define PURGE_LENGTH 400
+#define PURGE_LENGTH 300
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -158,6 +158,8 @@ int main(void)
 			purging = 0;
 		}
 
+
+
 	    /* --- read sensor values -------------------------------------------- */
 	    TelemetryPacket_t tpkt = {0};
 	    DCDC_get_measurements(&tpkt.vac_mV, &tpkt.iac_mA, &tpkt.vbat_mV, &tpkt.ibat_mA);
@@ -185,6 +187,13 @@ int main(void)
 	        len = snprintf(uart_buf, sizeof(uart_buf), "I2C ERR\r\n");
 	        break;
 	    }
+
+	    if(temp >= 55){
+	    			DCDC_idle();
+	    		} else if (temp <= 50){
+	    			DCDC_race();
+	    		}
+
 	    HAL_UART_Transmit(&huart3, (uint8_t *)uart_buf, (uint16_t)len, 100);
 
 	    /* --- transmit telemetry via nRF24 (1 Hz, no-op if radio absent) ---- */

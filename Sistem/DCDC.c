@@ -45,9 +45,9 @@ void DCDC_init(I2C_HandleTypeDef *i2c_h){
 	bq25756e_configure_watchdog_timer(&DCDC_handle_t, 0b00);	//izklopimo i2c watchdog
 	// pazi, če kadarkoli izklopimo polnjenje lahko zjebe delovanje // bq25756e_disable_charge(&DCDC_handle_t);	//dokler niso vsi registri nastavljeni izklopimo polnjenje
 	bq25756e_set_charge_voltage_limit(&DCDC_handle_t, 1566);	//tukaj fino nastavljamo izhodno napetost
-	bq25756e_set_charge_current_limit(&DCDC_handle_t, 5000);	//nastavitev zgornje meje izhodnega toka
-	bq25756e_set_input_current_limit(&DCDC_handle_t, 2000);		//nastavitev zgornje meje vhodnega toka
-	bq25756e_set_input_voltage_dpm(&DCDC_handle_t, 7000);		//nastavitev spodnje meje vhodne napetosti
+	bq25756e_set_charge_current_limit(&DCDC_handle_t, 10000);	//nastavitev zgornje meje izhodnega toka
+	bq25756e_set_input_current_limit(&DCDC_handle_t, 5000);		//nastavitev zgornje meje vhodnega toka
+	bq25756e_set_input_voltage_dpm(&DCDC_handle_t, 6750);		//nastavitev spodnje meje vhodne napetosti
 	bq25756e_configure_precharge_termination(&DCDC_handle_t, false, 0b00, false);	//polnjenje nastavljeno na CC dokler ne pride do nastavljene izhodne napetosti potem CV
 	//bq25756e_configure_watchdog_timer(&DCDC_handle_t, 0b01);
 	bq25756e_configure_charge_safety_timer(&DCDC_handle_t, false, 0b10, false);	//izklopimo timer (potrebene za razne litijeve celice)
@@ -175,12 +175,15 @@ void DCDC_currentRamp(uint16_t koncni_tok, uint16_t slope){
 
 void DCDC_idle(void){
 	//nastavi vhodni tok na 1A, mišljen med mirovanjem
-	DCDC_currentRamp(1000, 50);
+	//DCDC_currentRamp(1000, 50);
+	bq25756e_set_input_current_limit(&DCDC_handle_t, 2000);
 }
 
 void DCDC_race(void){
+
+	bq25756e_set_input_current_limit(&DCDC_handle_t, 5500);
 	//nastavi vhodni tok na 6A, mišljen med dirko
-	DCDC_currentRamp(6000, 100);
+	//DCDC_currentRamp(6000, 100);
 
 	//tukaj bi lahko dodali še nastavitev spodnje meje napetosti čisto nakoncu lin. območja
 	//primer: DCDC_InputVoltageLimit(DCDC_MPPT_test());
