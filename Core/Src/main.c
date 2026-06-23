@@ -123,6 +123,7 @@ int main(void)
   MX_FDCAN1_Init();
   /* USER CODE BEGIN 2 */
   printf("Kontroler laufa");
+  nrf_check_init();          // blocks until the radio answers, then returns
   MLX90614_Init(&mlx, &hi2c1, MLX90614_DEFAULT_ADDR);
   HAL_Delay(500);
   /* USER CODE END 2 */
@@ -163,8 +164,8 @@ int main(void)
     HAL_UART_Transmit(&huart3, (uint8_t *)uart_buf, (uint16_t)len, 100);
     //HAL_Delay(500);
 
-
-    
+    //telemetrija test
+    nrf_check_poll();        // self-paces to 1 Hz; safe to call as fast as the loop spins    
 
     /* USER CODE BEGIN 3 */
   }
