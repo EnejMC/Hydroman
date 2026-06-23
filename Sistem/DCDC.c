@@ -19,6 +19,9 @@ stopwatch_handle_t stopwatch_purge;
 
 void DCDC_init(I2C_HandleTypeDef *i2c_h){
 
+	static uint16_t outset = 0;
+	outset = bq25756e_get_charge_voltage_limit(&DCDC_handle_t);
+	if(outset != 1566){
 	//nastavitev adc na one-shot conversion:
 	//bq25756e_configure_adc(&DCDC_handle_t, true, true, 0x00, true, false);
 
@@ -41,7 +44,7 @@ void DCDC_init(I2C_HandleTypeDef *i2c_h){
 	bq25756e_reset_registers(&DCDC_handle_t);	//ponastavi registre
 	bq25756e_configure_watchdog_timer(&DCDC_handle_t, 0b00);	//izklopimo i2c watchdog
 	// pazi, če kadarkoli izklopimo polnjenje lahko zjebe delovanje // bq25756e_disable_charge(&DCDC_handle_t);	//dokler niso vsi registri nastavljeni izklopimo polnjenje
-	bq25756e_set_charge_voltage_limit(&DCDC_handle_t, 1540);	//tukaj fino nastavljamo izhodno napetost
+	bq25756e_set_charge_voltage_limit(&DCDC_handle_t, 1566);	//tukaj fino nastavljamo izhodno napetost
 	bq25756e_set_charge_current_limit(&DCDC_handle_t, 5000);	//nastavitev zgornje meje izhodnega toka
 	bq25756e_set_input_current_limit(&DCDC_handle_t, 2000);		//nastavitev zgornje meje vhodnega toka
 	bq25756e_set_input_voltage_dpm(&DCDC_handle_t, 7000);		//nastavitev spodnje meje vhodne napetosti
@@ -57,6 +60,7 @@ void DCDC_init(I2C_HandleTypeDef *i2c_h){
 	//zakomenitrano, iz previdnosti bq25756e_set_ce_pin(&DCDC_handle_t, false);	//izklopimo CE pin
 
 	bq25756e_print_charger_config(&DCDC_handle_t, true);
+	}
 	//init ki ne deluje pravilno (#if 0 uporabljen namesto /**/)
 #if 0
 	BQ25756E_Config cfg = {

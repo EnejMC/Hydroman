@@ -36,7 +36,8 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-
+#define MIN_PURGE_PERIOD 10000
+#define PURGE_LENGTH 400
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -63,6 +64,7 @@ UART_HandleTypeDef huart3;
 /* USER CODE BEGIN PV */
 static MLX90614_t mlx;
 static char uart_buf[64];
+static uint8_t purging = 0;
 
 /* USER CODE END PV */
 
@@ -138,41 +140,57 @@ int main(void)
 
   while (1)
   {
+
+		 DCDC_init(&hi2c2);
+		 DCDC_routine();
+
+		 //PURGE
+		//Purganje na osnovi pretečenega časa
+
+		if(TIMUT_stopwatch_has_X_ms_passed(&stopwatch1, MIN_PURGE_PERIOD)){
+			HAL_GPIO_WritePin(cell_short_GPIO_Port, cell_short_Pin, GPIO_PIN_SET);
+			TIMUT_stopwatch_set_time_mark(&stopwatch1);
+			purging = 1;
+		}
+		if(purging && TIMUT_stopwatch_has_X_ms_passed(&stopwatch1, PURGE_LENGTH)){
+			HAL_GPIO_WritePin(cell_short_GPIO_Port, cell_short_Pin, GPIO_PIN_RESET);
+			TIMUT_stopwatch_set_time_mark(&stopwatch1);
+			purging = 0;
+		}
+
+	    /* --- read sensor values -------------------------------------------- */
+	    TelemetryPacket_t tpkt = {0};
+	    DCDC_get_measurements(&tpkt.vac_mV, &tpkt.iac_mA, &tpkt.vbat_mV, &tpkt.ibat_mA);
+
+	    float temp;
+	    int   len;
+	    switch (MLX90614_ReadTobj1(&mlx, &temp))
+	    {
+	      case MLX90614_OK:
+	      {
+	        tpkt.temp_cdeg = (uint16_t)(int16_t)(temp * 10.0f);
+	        int32_t t      = (int32_t)(temp * 100.0f);
+	        int32_t whole  = t / 100;
+	        int32_t frac   = t % 100;
+	        if (frac < 0) frac = -frac;
+	        len = snprintf(uart_buf, sizeof(uart_buf), "TOBJ1: %ld.%02ld C\r\n", whole, frac);
+	        break;
+	      }
+	      case MLX90614_ERR_FLAG:
+	        tpkt.temp_cdeg = 0xFFFF;
+	        len = snprintf(uart_buf, sizeof(uart_buf), "MLX ERR FLAG\r\n");
+	        break;
+	      default:
+	        tpkt.temp_cdeg = 0xFFFF;
+	        len = snprintf(uart_buf, sizeof(uart_buf), "I2C ERR\r\n");
+	        break;
+	    }
+	    HAL_UART_Transmit(&huart3, (uint8_t *)uart_buf, (uint16_t)len, 100);
+
+	    /* --- transmit telemetry via nRF24 (1 Hz, no-op if radio absent) ---- */
+	    nrf_telem_poll(&tpkt);
+
     /* USER CODE END WHILE */
-	  DCDC_Purge(); //za testiranje občutljivosti na padec toka zamenjaj z purge2
-	  DCDC_routine();
-
-    /* --- read sensor values -------------------------------------------- */
-    TelemetryPacket_t tpkt = {0};
-    DCDC_get_measurements(&tpkt.vac_mV, &tpkt.iac_mA, &tpkt.vbat_mV, &tpkt.ibat_mA);
-
-    float temp;
-    int   len;
-    switch (MLX90614_ReadTobj1(&mlx, &temp))
-    {
-      case MLX90614_OK:
-      {
-        tpkt.temp_cdeg = (uint16_t)(int16_t)(temp * 10.0f);
-        int32_t t      = (int32_t)(temp * 100.0f);
-        int32_t whole  = t / 100;
-        int32_t frac   = t % 100;
-        if (frac < 0) frac = -frac;
-        len = snprintf(uart_buf, sizeof(uart_buf), "TOBJ1: %ld.%02ld C\r\n", whole, frac);
-        break;
-      }
-      case MLX90614_ERR_FLAG:
-        tpkt.temp_cdeg = 0xFFFF;
-        len = snprintf(uart_buf, sizeof(uart_buf), "MLX ERR FLAG\r\n");
-        break;
-      default:
-        tpkt.temp_cdeg = 0xFFFF;
-        len = snprintf(uart_buf, sizeof(uart_buf), "I2C ERR\r\n");
-        break;
-    }
-    HAL_UART_Transmit(&huart3, (uint8_t *)uart_buf, (uint16_t)len, 100);
-
-    /* --- transmit telemetry via nRF24 (1 Hz, no-op if radio absent) ---- */
-    nrf_telem_poll(&tpkt);
 
     /* USER CODE BEGIN 3 */
   }
