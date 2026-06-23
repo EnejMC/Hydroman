@@ -24,6 +24,8 @@
 #include "DCDC.h"
 #include "bq25756e.h"
 #include "timing_utils.h"
+#include <stdio.h>
+#include "mlx90614.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -58,6 +60,7 @@ TIM_HandleTypeDef htim3;
 UART_HandleTypeDef huart3;
 
 /* USER CODE BEGIN PV */
+static MLX90614_t mlx;
 
 /* USER CODE END PV */
 
@@ -120,6 +123,8 @@ int main(void)
   MX_FDCAN1_Init();
   /* USER CODE BEGIN 2 */
   printf("Kontroler laufa");
+  MLX90614_Init(&mlx, &hi2c1, MLX90614_DEFAULT_ADDR);
+  HAL_Delay(500);
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -133,6 +138,33 @@ int main(void)
     /* USER CODE END WHILE */
 	  DCDC_Purge(); //za testiranje občutljivosti na padec toka zamenjaj z purge2
 	  DCDC_routine();
+
+    //del za IR senzor
+    float temp;
+    int   len;
+    switch (MLX90614_ReadTobj1(&mlx, &temp))
+    {
+      case MLX90614_OK:
+      {
+        int32_t t     = (int32_t)(temp * 100.0f);
+        int32_t whole = t / 100;
+        int32_t frac  = t % 100;
+        if (frac < 0) frac = -frac;
+        len = snprintf(uart_buf, sizeof(uart_buf), "TOBJ1: %ld.%02ld C\r\n", whole, frac);
+        break;
+      }
+      case MLX90614_ERR_FLAG:
+        len = snprintf(uart_buf, sizeof(uart_buf), "MLX ERR FLAG\r\n");
+        break;
+      default:
+        len = snprintf(uart_buf, sizeof(uart_buf), "I2C ERR\r\n");
+        break;
+    }
+    HAL_UART_Transmit(&huart3, (uint8_t *)uart_buf, (uint16_t)len, 100);
+    //HAL_Delay(500);
+
+
+    
 
     /* USER CODE BEGIN 3 */
   }
