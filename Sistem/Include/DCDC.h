@@ -96,6 +96,9 @@ void DCDC_precharge_enable(void);
 //krmiljenje purge ventila namesto stat pina
 void DCDC_Purge(void);
 
+/* Read the four BQ25756E ADC measurements in one call */
+void DCDC_get_measurements(uint16_t *vac_mV, uint16_t *iac_mA,
+                            uint16_t *vbat_mV, uint16_t *ibat_mA);
 
 
 #endif /* INCLUDE_DCDC_H_ */

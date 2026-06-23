@@ -225,6 +225,15 @@ void DCDC_Purge(void){
 	}
 }
 
+void DCDC_get_measurements(uint16_t *vac_mV, uint16_t *iac_mA,
+                            uint16_t *vbat_mV, uint16_t *ibat_mA)
+{
+    *vac_mV  = bq25756e_get_vac_adc(&DCDC_handle_t);
+    *iac_mA  = bq25756e_get_iac_adc(&DCDC_handle_t);
+    *vbat_mV = bq25756e_get_vbat_adc(&DCDC_handle_t);
+    *ibat_mA = bq25756e_get_ibat_adc(&DCDC_handle_t);
+}
+
 void DCDC_Purge2(void){
 	//1. pristop: glede na dano karakteristiko celice, vpišemo pogoje za purge
 	//2. pristop: predpostavimo da je celica ob prvem zagonu v takem stanju da za določeno nap. zagotovi naziven tok....
