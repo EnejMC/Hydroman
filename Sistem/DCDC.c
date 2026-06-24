@@ -122,10 +122,10 @@ uint8_t DCDC_routine(void){
 
 	//želimo da je prvi sunek toka kar se da majhen, in potem ramp up do maksimuma
 	//preverimo če napetost na kondijih pade pod 11.5V, če ja dvignemo tok
-	if(vac < 11500){
+	if(vbat < 11500){
 		DCDC_currentRamp(6000, 50, 50);
-	}	else if (vac > 11700){
-		DCDC_currentRamp(1500, 50, 100);
+	}	else if (vbat > 11700){
+		DCDC_currentRamp(1500, 50, 5);
 	}
 
 	if(vac < 6500){
@@ -167,13 +167,13 @@ void DCDC_currentRamp(uint16_t koncni_tok, uint16_t slope, uint32_t ramp_interva
 	temp = bq25756e_get_input_current_dpm_limit(&DCDC_handle_t);
 	if((koncni_tok > temp) && TIMUT_stopwatch_has_X_ms_passed(&stopwatch_ramp, ramp_interval)){
 		//slope up
-		temp =+ slope;
+		temp += slope;
 		bq25756e_set_input_current_limit(&DCDC_handle_t, temp);
 		TIMUT_stopwatch_set_time_mark(&stopwatch_ramp);
 
 	} else if ((koncni_tok < temp) && TIMUT_stopwatch_has_X_ms_passed(&stopwatch_ramp, ramp_interval)){
 		//slope down
-		temp =- slope;
+		temp -= slope;
 		bq25756e_set_input_current_limit(&DCDC_handle_t, temp);
 		TIMUT_stopwatch_set_time_mark(&stopwatch_ramp);
 

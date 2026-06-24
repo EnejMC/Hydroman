@@ -144,7 +144,7 @@ int main(void)
 		 DCDC_init(&hi2c2);
 		 DCDC_routine();
 
-		 //PURGE
+		//PURGE
 		//Purganje na osnovi pretečenega časa
 
 		if(TIMUT_stopwatch_has_X_ms_passed(&stopwatch1, MIN_PURGE_PERIOD)){
@@ -187,13 +187,13 @@ int main(void)
 	        len = snprintf(uart_buf, sizeof(uart_buf), "I2C ERR\r\n");
 	        break;
 	    }
-
+	    /*
 	    if(temp >= 55){
 	    			DCDC_idle();
 	    		} else if (temp <= 50){
 	    			DCDC_race();
 	    		}
-
+		*/
 	    HAL_UART_Transmit(&huart3, (uint8_t *)uart_buf, (uint16_t)len, 100);
 
 	    /* --- transmit telemetry via nRF24 (1 Hz, no-op if radio absent) ---- */
