@@ -49,6 +49,8 @@ extern "C" {
 
 /* USER CODE END EM */
 
+void HAL_TIM_MspPostInit(TIM_HandleTypeDef *htim);
+
 /* Exported functions prototypes ---------------------------------------------*/
 void Error_Handler(void);
 
@@ -69,8 +71,8 @@ void Error_Handler(void);
 #define purge_valve_GPIO_Port GPIOB
 #define I2C2_int_Pin GPIO_PIN_14
 #define I2C2_int_GPIO_Port GPIOB
-#define BMS_fault_Pin GPIO_PIN_15
-#define BMS_fault_GPIO_Port GPIOB
+#define FAN_2_Pin GPIO_PIN_15
+#define FAN_2_GPIO_Port GPIOB
 #define DCDC__CE_Pin GPIO_PIN_6
 #define DCDC__CE_GPIO_Port GPIOB
 
