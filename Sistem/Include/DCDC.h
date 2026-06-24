@@ -73,7 +73,7 @@ void DCDC_race(void);
 uint16_t DCDC_MPPT_test(void);	//vrne napetsost pri kateri mpp v mV
 
 //funkcija za počasno spreminjanje vhodnega toka
-void DCDC_currentRamp(uint16_t koncna_napetost, uint16_t slope);
+void DCDC_currentRamp(uint16_t koncna_napetost, uint16_t slope, uint32_t ramp_interval);
 
 //funkcija za vklop(1) in izklop(0) polnjenja
 void DCDC_OnOff(uint8_t OnOff);

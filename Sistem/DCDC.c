@@ -16,6 +16,9 @@ stopwatch_handle_t stopwatch_purge;
 #define MIN_PURGE_PERIOD 10000
 #define PURGE_LENGTH 200
 
+stopwatch_handle_t stopwatch_ramp;
+//#define RAMP_INTERVAL 100
+
 
 void DCDC_init(I2C_HandleTypeDef *i2c_h){
 
@@ -46,7 +49,7 @@ void DCDC_init(I2C_HandleTypeDef *i2c_h){
 	// pazi, če kadarkoli izklopimo polnjenje lahko zjebe delovanje // bq25756e_disable_charge(&DCDC_handle_t);	//dokler niso vsi registri nastavljeni izklopimo polnjenje
 	bq25756e_set_charge_voltage_limit(&DCDC_handle_t, 1566);	//tukaj fino nastavljamo izhodno napetost
 	bq25756e_set_charge_current_limit(&DCDC_handle_t, 10000);	//nastavitev zgornje meje izhodnega toka
-	bq25756e_set_input_current_limit(&DCDC_handle_t, 5000);		//nastavitev zgornje meje vhodnega toka
+	bq25756e_set_input_current_limit(&DCDC_handle_t, 1500);		//nastavitev zgornje meje vhodnega toka
 	bq25756e_set_input_voltage_dpm(&DCDC_handle_t, 6750);		//nastavitev spodnje meje vhodne napetosti
 	bq25756e_configure_precharge_termination(&DCDC_handle_t, false, 0b00, false);	//polnjenje nastavljeno na CC dokler ne pride do nastavljene izhodne napetosti potem CV
 	//bq25756e_configure_watchdog_timer(&DCDC_handle_t, 0b01);
@@ -117,6 +120,14 @@ uint8_t DCDC_routine(void){
 	vbat = bq25756e_get_vbat_adc(&DCDC_handle_t);
 	ibat = bq25756e_get_ibat_adc(&DCDC_handle_t);
 
+	//želimo da je prvi sunek toka kar se da majhen, in potem ramp up do maksimuma
+	//preverimo če napetost na kondijih pade pod 11.5V, če ja dvignemo tok
+	if(vac < 11500){
+		DCDC_currentRamp(6000, 50, 50);
+	}	else if (vac > 11700){
+		DCDC_currentRamp(1500, 50, 100);
+	}
+
 	if(vac < 6500){
 		return InputUV;
 	} else if (vac > 14000){
@@ -146,44 +157,46 @@ void DCDC_OnOff(uint8_t OnOff){
 
 }
 
-void DCDC_currentRamp(uint16_t koncni_tok, uint16_t slope){
-	//ideja: funckijo kličemo večkrat, ko je enkrat trenutna vrednost enaka željeni, funkcija vrne 1
-	//prva verzija, vrejetno ne bi delovala pravilno puščam zaradi arhiviranja zase
-#if 0
+void DCDC_currentRamp(uint16_t koncni_tok, uint16_t slope, uint32_t ramp_interval){
+	//koncni_tok in slope mora biti deljiv s 50
+#if 1
 	//CurrentRamp, blocking mode, da ne obremenimo celice preveč sunkovito
-	//če ni večkratnik 50 zaokroži na najbližjo - potrebno dodati
+	//NI NAREJENO: če ni večkratnik 50 zaokroži na najbližjo - potrebno dodati
 	//najmanjši step je 50
-	uint16_t temp = bq25756e_get_input_current_dpm_limit(&DCDC_handle_t);
-	if(koncni_tok > temp){
+	static uint16_t temp = 0;
+	temp = bq25756e_get_input_current_dpm_limit(&DCDC_handle_t);
+	if((koncni_tok > temp) && TIMUT_stopwatch_has_X_ms_passed(&stopwatch_ramp, ramp_interval)){
 		//slope up
-		while(temp != koncni_tok){
-			temp =+ slope;
-			bq25756e_set_input_current_limit(&DCDC_handle_t, temp);
-		}
+		temp =+ slope;
+		bq25756e_set_input_current_limit(&DCDC_handle_t, temp);
+		TIMUT_stopwatch_set_time_mark(&stopwatch_ramp);
 
-	} else if (koncni_tok < temp){
+	} else if ((koncni_tok < temp) && TIMUT_stopwatch_has_X_ms_passed(&stopwatch_ramp, ramp_interval)){
 		//slope down
-		while(temp != koncni_tok){
-			temp =- slope;
-			bq25756e_set_input_current_limit(&DCDC_handle_t, temp);
-		}
-	} else if (konci_tok = temp){
-		//Željeni tok in trenutni nastavljeni sta enaka
+		temp =- slope;
+		bq25756e_set_input_current_limit(&DCDC_handle_t, temp);
+		TIMUT_stopwatch_set_time_mark(&stopwatch_ramp);
+
+	} else if (koncni_tok == temp){
+		//nastavitev koncana
 	}
+
 #endif
 }
 
 void DCDC_idle(void){
 	//nastavi vhodni tok na 1A, mišljen med mirovanjem
 	//DCDC_currentRamp(1000, 50);
-	bq25756e_set_input_current_limit(&DCDC_handle_t, 2000);
+	bq25756e_set_input_current_limit(&DCDC_handle_t, 1500);
 }
 
 void DCDC_race(void){
 
-	bq25756e_set_input_current_limit(&DCDC_handle_t, 5500);
+	//bq25756e_set_input_current_limit(&DCDC_handle_t, 5500);
 	//nastavi vhodni tok na 6A, mišljen med dirko
-	//DCDC_currentRamp(6000, 100);
+
+
+	DCDC_currentRamp(6000, 100, 50);
 
 	//tukaj bi lahko dodali še nastavitev spodnje meje napetosti čisto nakoncu lin. območja
 	//primer: DCDC_InputVoltageLimit(DCDC_MPPT_test());
