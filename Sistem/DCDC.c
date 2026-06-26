@@ -109,7 +109,10 @@ uint16_t DCDC_MPPT_test(){
 	return 0;
 }
 
-uint8_t DCDC_routine(void){
+uint8_t DCDC_routine(uint16_t low_iset, uint16_t max_iset){
+	//low_iset -> najnižja nastavitev omejitve vhodnega toka
+	//max_iset -> najvišja nastavitev omejitve vhodnega toka
+
 	//preleti registre in preveri če je prišlo do napake
 	static uint16_t vac = 0;
 	static uint16_t iac = 0;
@@ -123,9 +126,9 @@ uint8_t DCDC_routine(void){
 	//želimo da je prvi sunek toka kar se da majhen, in potem ramp up do maksimuma
 	//preverimo če napetost na kondijih pade pod 11.5V, če ja dvignemo tok
 	if(vbat < 11500){
-		DCDC_currentRamp(6000, 50, 50);
+		DCDC_currentRamp(max_iset, 50, 50);
 	}	else if (vbat > 11700){
-		DCDC_currentRamp(1500, 50, 5);
+		DCDC_currentRamp(low_iset, 50, 5);
 	}
 
 	if(vac < 6500){

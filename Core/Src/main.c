@@ -65,6 +65,8 @@ UART_HandleTypeDef huart3;
 static MLX90614_t mlx;
 static char uart_buf[64];
 static uint8_t purging = 0;
+uint16_t low_iset_set = 1500;
+uint16_t max_iset_set = 6500;
 
 /* USER CODE END PV */
 
@@ -142,7 +144,7 @@ int main(void)
   {
 
 		 DCDC_init(&hi2c1);
-		 DCDC_routine();
+		 DCDC_routine(low_iset_set, max_iset_set);
 
 		//PURGE
 		//Purganje na osnovi pretečenega časa

@@ -61,7 +61,7 @@ void DCDC_init(I2C_HandleTypeDef *i2c_h);
 
 //rutinsko preverjeranje napak, vrne kodo napake -> definirane v enum
 //če vrne 0 potem je vse uredu
-uint8_t DCDC_routine(void);
+uint8_t DCDC_routine(uint16_t low_iset, uint16_t max_iset);
 
 //nastavitev v idle mode, vhodni tok omejen na 1A
 void DCDC_idle(void);
