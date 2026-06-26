@@ -38,12 +38,12 @@ Core/Src/main.o: ../Core/Src/main.c ../Core/Inc/main.h \
  ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_tim_ex.h \
  ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_uart.h \
  ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_uart_ex.h \
- /home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/DCDC_na_BMS_kontroler/Sistem/Include/DCDC.h \
- /home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/DCDC_na_BMS_kontroler/Sistem/Include/bq25756e.h \
- /home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/DCDC_na_BMS_kontroler/Sistem/Include/bq25756e_platform_config.h \
- /home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/DCDC_na_BMS_kontroler/Sistem/Include/bq25756e_platform_i2c.h \
- /home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/DCDC_na_BMS_kontroler/Sistem/Include/bq25756e.h \
- /home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/DCDC_na_BMS_kontroler/Sistem/Include/timing_utils.h \
+ /home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/DCDC.h \
+ /home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/bq25756e.h \
+ /home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/bq25756e_platform_config.h \
+ /home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/bq25756e_platform_i2c.h \
+ /home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/bq25756e.h \
+ /home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/timing_utils.h \
  ../Core/Inc/mlx90614.h ../Core/Inc/main.h ../Core/Inc/nrf24_conncheck.h
 ../Core/Inc/main.h:
 ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal.h:
@@ -85,12 +85,12 @@ Core/Src/main.o: ../Core/Src/main.c ../Core/Inc/main.h \
 ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_tim_ex.h:
 ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_uart.h:
 ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_uart_ex.h:
-/home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/DCDC_na_BMS_kontroler/Sistem/Include/DCDC.h:
-/home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/DCDC_na_BMS_kontroler/Sistem/Include/bq25756e.h:
-/home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/DCDC_na_BMS_kontroler/Sistem/Include/bq25756e_platform_config.h:
-/home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/DCDC_na_BMS_kontroler/Sistem/Include/bq25756e_platform_i2c.h:
-/home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/DCDC_na_BMS_kontroler/Sistem/Include/bq25756e.h:
-/home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/DCDC_na_BMS_kontroler/Sistem/Include/timing_utils.h:
+/home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/DCDC.h:
+/home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/bq25756e.h:
+/home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/bq25756e_platform_config.h:
+/home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/bq25756e_platform_i2c.h:
+/home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/bq25756e.h:
+/home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/timing_utils.h:
 ../Core/Inc/mlx90614.h:
 ../Core/Inc/main.h:
 ../Core/Inc/nrf24_conncheck.h:

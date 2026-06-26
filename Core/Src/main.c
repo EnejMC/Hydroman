@@ -128,20 +128,20 @@ int main(void)
   /* USER CODE BEGIN 2 */
   printf("Kontroler laufa");
   nrf_telem_init();          /* tries 3x; continues even if radio absent */
-  MLX90614_Init(&mlx, &hi2c1, MLX90614_DEFAULT_ADDR);
+  MLX90614_Init(&mlx, &hi2c2, MLX90614_DEFAULT_ADDR);
   HAL_Delay(500);
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-  DCDC_init(&hi2c2);
+  DCDC_init(&hi2c1);
   stopwatch_handle_t stopwatch1;
   TIMUT_stopwatch_set_time_mark(&stopwatch1);
 
   while (1)
   {
 
-		 DCDC_init(&hi2c2);
+		 DCDC_init(&hi2c1);
 		 DCDC_routine();
 
 		//PURGE

@@ -1,6 +1,6 @@
 Sistem/bq25756e_platform_i2c.o: ../Sistem/bq25756e_platform_i2c.c \
- /home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/DCDC_na_BMS_kontroler/Sistem/Include/bq25756e_platform_i2c.h \
- /home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/DCDC_na_BMS_kontroler/Sistem/Include/bq25756e_platform_config.h \
+ /home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/bq25756e_platform_i2c.h \
+ /home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/bq25756e_platform_config.h \
  ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal.h \
  ../Core/Inc/stm32g4xx_hal_conf.h \
  ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_rcc.h \
@@ -40,8 +40,8 @@ Sistem/bq25756e_platform_i2c.o: ../Sistem/bq25756e_platform_i2c.c \
  ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_tim_ex.h \
  ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_uart.h \
  ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_uart_ex.h
-/home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/DCDC_na_BMS_kontroler/Sistem/Include/bq25756e_platform_i2c.h:
-/home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/DCDC_na_BMS_kontroler/Sistem/Include/bq25756e_platform_config.h:
+/home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/bq25756e_platform_i2c.h:
+/home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/bq25756e_platform_config.h:
 ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal.h:
 ../Core/Inc/stm32g4xx_hal_conf.h:
 ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_rcc.h:
