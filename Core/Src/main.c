@@ -27,6 +27,7 @@
 #include <stdio.h>
 #include "mlx90614.h"
 #include "nrf24_conncheck.h"
+//#include "apb2.h"	//za apb2 series tlačni senzor, ko bo delal
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -36,8 +37,13 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-#define MIN_PURGE_PERIOD 10000
+#define MIN_PURGE_PERIOD 1000 //10000
 #define PURGE_LENGTH 300
+
+#define SERIES_RESISTOR 10000.0f
+#define NOMINAL_RESISTANCE 10000.0f
+#define NOMINAL_TEMP 25.0f
+#define B_COEFFICIENT 3950.0f	//CHECK AGAIN
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -47,10 +53,6 @@
 
 /* Private variables ---------------------------------------------------------*/
 ADC_HandleTypeDef hadc1;
-
-DAC_HandleTypeDef hdac1;
-
-FDCAN_HandleTypeDef hfdcan1;
 
 I2C_HandleTypeDef hi2c1;
 I2C_HandleTypeDef hi2c2;
@@ -67,19 +69,22 @@ static MLX90614_t mlx;
 static char uart_buf[64];
 static uint8_t purging = 0;
 
+int16_t FAN_PWM = 50;	//should be in % pwm for fan
+
+float pressH2 = 0;
+float tempM = 0;
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_ADC1_Init(void);
-static void MX_DAC1_Init(void);
 static void MX_USART3_UART_Init(void);
 static void MX_I2C2_Init(void);
 static void MX_I2C1_Init(void);
 static void MX_SPI1_Init(void);
 static void MX_TIM3_Init(void);
-static void MX_FDCAN1_Init(void);
 static void MX_TIM15_Init(void);
 /* USER CODE BEGIN PFP */
 
@@ -87,6 +92,50 @@ static void MX_TIM15_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+/* Read one ADC channel (single-conversion, software trigger).
+ * Reconfigures Rank-1 each call — works with ScanConvMode=DISABLE. */
+static uint16_t adc_read_ch(uint32_t channel)
+{
+    ADC_ChannelConfTypeDef cfg = {
+        .Channel      = channel,
+        .Rank         = ADC_REGULAR_RANK_1,
+        .SamplingTime = ADC_SAMPLETIME_47CYCLES_5, //increase to 614 cycles
+        .SingleDiff   = ADC_SINGLE_ENDED,
+        .OffsetNumber = ADC_OFFSET_NONE,
+        .Offset       = 0,
+    };
+    HAL_ADC_ConfigChannel(&hadc1, &cfg);
+    HAL_ADC_Start(&hadc1);
+    HAL_ADC_PollForConversion(&hadc1, 10);
+    uint16_t v = (uint16_t)HAL_ADC_GetValue(&hadc1);
+    HAL_ADC_Stop(&hadc1);
+    return v;
+}
+
+float convert_ntc_temp(uint16_t adc_value) {
+    // Prevent division by zero
+    if (adc_value == 0) adc_value = 1;
+
+    // Calculate thermistor resistance
+//    float resistance = SERIES_RESISTOR * ((4095.0f / (float)adc_value) - 1.0f);
+    float resistance = SERIES_RESISTOR * ((4095.0f / (float)adc_value) - 1.0f);
+
+//    tempM = adc_read_ch(ADC_CHANNEL_4) * 3300U / 4095U; //v mV
+
+    // Steinhart-Hart / Beta equation
+    float steinhart;
+    steinhart = resistance / NOMINAL_RESISTANCE;     // (R/Ro)
+    steinhart = log(steinhart);                      // ln(R/Ro)
+    steinhart /= B_COEFFICIENT;                      // ln(R/Ro) / B
+    steinhart += 1.0f / (NOMINAL_TEMP + 273.15f); // + (1/To)
+    steinhart = 1.0f / steinhart;                    // Invert
+
+    // Convert Kelvin to Celsius
+    float temperature_c = steinhart - 273.15f;
+
+    return temperature_c;
+}
+
 
 /* USER CODE END 0 */
 
@@ -120,13 +169,11 @@ int main(void)
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   MX_ADC1_Init();
-  MX_DAC1_Init();
   MX_USART3_UART_Init();
   MX_I2C2_Init();
   MX_I2C1_Init();
   MX_SPI1_Init();
   MX_TIM3_Init();
-  MX_FDCAN1_Init();
   MX_TIM15_Init();
   /* USER CODE BEGIN 2 */
   printf("Kontroler laufa");
@@ -135,6 +182,7 @@ int main(void)
   HAL_Delay(500);
 
   HAL_TIM_PWM_Start(&htim15, TIM_CHANNEL_2);
+  HAL_ADCEx_Calibration_Start(&hadc1, ADC_SINGLE_ENDED);
 
   //@100% 210mA
   //@95%  100mA
@@ -154,32 +202,49 @@ int main(void)
 //		  f_pwm = TIM_CLK / (PSC+1) / (ARR+1)
 //		  CCR2  = (ARR+1) × duty% / 100
 		  // 50% duty:
-		  __HAL_TIM_SET_COMPARE(&htim15, TIM_CHANNEL_2, 1000);  // CCR2 = 1000/2000 = 50%
+	  	  uint16_t ccr2_fan = (uint16_t)(2000L * FAN_PWM / 100);
+		  __HAL_TIM_SET_COMPARE(&htim15, TIM_CHANNEL_2, ccr2_fan);
 
-		  HAL_Delay(2000);
 
-		 DCDC_init(&hi2c2);
-		 DCDC_routine();
+//		 DCDC_init(&hi2c2);
+//		 DCDC_routine();
 
 		//PURGE
 		//Purganje na osnovi pretečenega časa
 
 		if(TIMUT_stopwatch_has_X_ms_passed(&stopwatch1, MIN_PURGE_PERIOD)){
-			HAL_GPIO_WritePin(cell_short_GPIO_Port, cell_short_Pin, GPIO_PIN_SET);
+			HAL_GPIO_WritePin(purge_valve_GPIO_Port, purge_valve_Pin, GPIO_PIN_SET);
 			TIMUT_stopwatch_set_time_mark(&stopwatch1);
 			purging = 1;
 		}
 		if(purging && TIMUT_stopwatch_has_X_ms_passed(&stopwatch1, PURGE_LENGTH)){
-			HAL_GPIO_WritePin(cell_short_GPIO_Port, cell_short_Pin, GPIO_PIN_RESET);
+			HAL_GPIO_WritePin(purge_valve_GPIO_Port, purge_valve_Pin, GPIO_PIN_RESET);
 			TIMUT_stopwatch_set_time_mark(&stopwatch1);
 			purging = 0;
 		}
 
 
-
 	    /* --- read sensor values -------------------------------------------- */
 	    TelemetryPacket_t tpkt = {0};
 	    DCDC_get_measurements(&tpkt.vac_mV, &tpkt.iac_mA, &tpkt.vbat_mV, &tpkt.ibat_mA);
+	    /* ADC channels: PA2=IN3 (H2 pressure), PA3=IN4 (motor temp)
+	    pressH2 -> od 0,5V do 2V pri 0,5bar ?? -> adc-500 *
+	    moralo bi bit 1v na 0,5bar (range 4V, 2bar(30psi))
+	    iz dtsh: output(V) = 0,8*5V/(range(2000mbar)) * (pressure (-Pmin)) + 0,1*5V
+	    (adc-500mV) / (4000/2000) -> (adc-500)/2
+
+	    rangi 1, 5, 15, 30, 60 psi, tudi +-
+	    tudi 1,6bar ~23psi
+
+	    tempM -> ntc 10k
+	    */
+	    pressH2 = ((float)adc_read_ch(ADC_CHANNEL_3) * 3300.0f / 4095.0f - 500.0f) / 2.0f;
+	    tempM = adc_read_ch(ADC_CHANNEL_4); // * 3300U / 4095U;
+	    tempM = (uint16_t)(convert_ntc_temp(tempM) + 0.5f);	//get whole value
+	    tpkt.pressH_mbar = pressH2;
+	    tpkt.Tmotor_cdeg = tempM;
+	    tpkt.fan1_pwm    = (uint16_t)FAN_PWM;
+	    tpkt.extra_value = 6000;
 
 	    float temp;
 	    int   len;
@@ -211,7 +276,7 @@ int main(void)
 	    			DCDC_race();
 	    		}
 		*/
-	    HAL_UART_Transmit(&huart3, (uint8_t *)uart_buf, (uint16_t)len, 100);
+//	    HAL_UART_Transmit(&huart3, (uint8_t *)uart_buf, (uint16_t)len, 100);
 
 	    /* --- transmit telemetry via nRF24 (1 Hz, no-op if radio absent) ---- */
 	    nrf_telem_poll(&tpkt);
@@ -328,96 +393,6 @@ static void MX_ADC1_Init(void)
   /* USER CODE BEGIN ADC1_Init 2 */
 
   /* USER CODE END ADC1_Init 2 */
-
-}
-
-/**
-  * @brief DAC1 Initialization Function
-  * @param None
-  * @retval None
-  */
-static void MX_DAC1_Init(void)
-{
-
-  /* USER CODE BEGIN DAC1_Init 0 */
-
-  /* USER CODE END DAC1_Init 0 */
-
-  DAC_ChannelConfTypeDef sConfig = {0};
-
-  /* USER CODE BEGIN DAC1_Init 1 */
-
-  /* USER CODE END DAC1_Init 1 */
-
-  /** DAC Initialization
-  */
-  hdac1.Instance = DAC1;
-  if (HAL_DAC_Init(&hdac1) != HAL_OK)
-  {
-    Error_Handler();
-  }
-
-  /** DAC channel OUT1 config
-  */
-  sConfig.DAC_HighFrequency = DAC_HIGH_FREQUENCY_INTERFACE_MODE_AUTOMATIC;
-  sConfig.DAC_DMADoubleDataMode = DISABLE;
-  sConfig.DAC_SignedFormat = DISABLE;
-  sConfig.DAC_SampleAndHold = DAC_SAMPLEANDHOLD_DISABLE;
-  sConfig.DAC_Trigger = DAC_TRIGGER_NONE;
-  sConfig.DAC_Trigger2 = DAC_TRIGGER_NONE;
-  sConfig.DAC_OutputBuffer = DAC_OUTPUTBUFFER_ENABLE;
-  sConfig.DAC_ConnectOnChipPeripheral = DAC_CHIPCONNECT_EXTERNAL;
-  sConfig.DAC_UserTrimming = DAC_TRIMMING_FACTORY;
-  if (HAL_DAC_ConfigChannel(&hdac1, &sConfig, DAC_CHANNEL_1) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  /* USER CODE BEGIN DAC1_Init 2 */
-
-  /* USER CODE END DAC1_Init 2 */
-
-}
-
-/**
-  * @brief FDCAN1 Initialization Function
-  * @param None
-  * @retval None
-  */
-static void MX_FDCAN1_Init(void)
-{
-
-  /* USER CODE BEGIN FDCAN1_Init 0 */
-
-  /* USER CODE END FDCAN1_Init 0 */
-
-  /* USER CODE BEGIN FDCAN1_Init 1 */
-
-  /* USER CODE END FDCAN1_Init 1 */
-  hfdcan1.Instance = FDCAN1;
-  hfdcan1.Init.ClockDivider = FDCAN_CLOCK_DIV1;
-  hfdcan1.Init.FrameFormat = FDCAN_FRAME_CLASSIC;
-  hfdcan1.Init.Mode = FDCAN_MODE_NORMAL;
-  hfdcan1.Init.AutoRetransmission = DISABLE;
-  hfdcan1.Init.TransmitPause = DISABLE;
-  hfdcan1.Init.ProtocolException = DISABLE;
-  hfdcan1.Init.NominalPrescaler = 16;
-  hfdcan1.Init.NominalSyncJumpWidth = 1;
-  hfdcan1.Init.NominalTimeSeg1 = 1;
-  hfdcan1.Init.NominalTimeSeg2 = 1;
-  hfdcan1.Init.DataPrescaler = 1;
-  hfdcan1.Init.DataSyncJumpWidth = 1;
-  hfdcan1.Init.DataTimeSeg1 = 1;
-  hfdcan1.Init.DataTimeSeg2 = 1;
-  hfdcan1.Init.StdFiltersNbr = 0;
-  hfdcan1.Init.ExtFiltersNbr = 0;
-  hfdcan1.Init.TxFifoQueueMode = FDCAN_TX_FIFO_OPERATION;
-  if (HAL_FDCAN_Init(&hfdcan1) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  /* USER CODE BEGIN FDCAN1_Init 2 */
-
-  /* USER CODE END FDCAN1_Init 2 */
 
 }
 
@@ -734,35 +709,29 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOB, SPI_CSN_Pin|SPI_CE_Pin|cell_short_Pin|purge_valve_Pin
-                          |DCDC__CE_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOA, extra_out_Pin|purge_valve_Pin, GPIO_PIN_RESET);
 
-  /*Configure GPIO pins : SPI_CSN_Pin SPI_CE_Pin purge_valve_Pin DCDC__CE_Pin */
-  GPIO_InitStruct.Pin = SPI_CSN_Pin|SPI_CE_Pin|purge_valve_Pin|DCDC__CE_Pin;
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(GPIOB, SPI_CSN_Pin|SPI_CE_Pin|FAN_1_Pin|DCDC__CE_Pin, GPIO_PIN_RESET);
+
+  /*Configure GPIO pins : extra_out_Pin purge_valve_Pin */
+  GPIO_InitStruct.Pin = extra_out_Pin|purge_valve_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : SPI_CSN_Pin SPI_CE_Pin FAN_1_Pin DCDC__CE_Pin */
+  GPIO_InitStruct.Pin = SPI_CSN_Pin|SPI_CE_Pin|FAN_1_Pin|DCDC__CE_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
-  /*Configure GPIO pins : SPI_IRQ_Pin I2C2_int_Pin */
-  GPIO_InitStruct.Pin = SPI_IRQ_Pin|I2C2_int_Pin;
+  /*Configure GPIO pins : SPI_IRQ_Pin RC_signal_Pin */
+  GPIO_InitStruct.Pin = SPI_IRQ_Pin|RC_signal_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
-  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
-
-  /*Configure GPIO pin : cell_short_Pin */
-  GPIO_InitStruct.Pin = cell_short_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
-  HAL_GPIO_Init(cell_short_GPIO_Port, &GPIO_InitStruct);
-
-  /*Configure GPIO pin : PB3 */
-  GPIO_InitStruct.Pin = GPIO_PIN_3;
-  GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-  GPIO_InitStruct.Alternate = GPIO_AF1_TIM2;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
   /* USER CODE BEGIN MX_GPIO_Init_2 */

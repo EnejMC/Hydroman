@@ -196,18 +196,7 @@ void nrf_telem_poll(const TelemetryPacket_t *pkt)
     if ((int32_t)(now - next) < 0) return;
     next = now + 1000;                           /* 1 Hz */
 
-    /* Pack struct into byte buffer, little-endian */
-    uint8_t buf[10];
-    buf[0] = (uint8_t)(pkt->iac_mA);
-    buf[1] = (uint8_t)(pkt->iac_mA    >> 8);
-    buf[2] = (uint8_t)(pkt->ibat_mA);
-    buf[3] = (uint8_t)(pkt->ibat_mA   >> 8);
-    buf[4] = (uint8_t)(pkt->vac_mV);
-    buf[5] = (uint8_t)(pkt->vac_mV    >> 8);
-    buf[6] = (uint8_t)(pkt->vbat_mV);
-    buf[7] = (uint8_t)(pkt->vbat_mV   >> 8);
-    buf[8] = (uint8_t)(pkt->temp_cdeg);
-    buf[9] = (uint8_t)(pkt->temp_cdeg >> 8);
-
-    if (nrf_send_payload(buf, sizeof(buf))) g_nrf_ok++; else g_nrf_fail++;
+    /* STM32 (LE) + packed struct → cast directly, no manual byte shuffle.
+     * Adding a new field to TelemetryPacket_t needs no changes here. */
+    if (nrf_send_payload((const uint8_t *)pkt, sizeof(*pkt))) g_nrf_ok++; else g_nrf_fail++;
 }

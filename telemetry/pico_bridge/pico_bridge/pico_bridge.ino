@@ -50,14 +50,18 @@ static const uint8_t PIPE_ADDR[5] = {0x31, 0x4E, 0x6F, 0x64, 0x65};
 #define RF_CHANNEL  76
 
 /* ---- packet layout (matches STM32 TelemetryPacket_t) -------------------- */
-#define PKT_LEN  10
+#define PKT_LEN  18
 #pragma pack(push, 1)
 typedef struct {
     uint16_t iac_mA;
     uint16_t ibat_mA;
     uint16_t vac_mV;
     uint16_t vbat_mV;
-    uint16_t temp_cdeg;   /* interpret as int16_t; 0xFFFF = sensor error */
+    uint16_t temp_cdeg;    /* interpret as int16_t; 0xFFFF = sensor error */
+    uint16_t pressH_mbar;  /* H2 pressure sensor, raw ADC mV */
+    uint16_t fan1_pwm;     /* fan 1 duty (%) */
+    uint16_t Tmotor_cdeg;  /* motor temp sensor, raw ADC mV */
+    uint16_t extra_value;
 } TelemetryPacket_t;
 #pragma pack(pop)
 
@@ -128,20 +132,25 @@ void loop() {
         radio.read(&pkt, PKT_LEN);
         g_rx_count++;
 
-        /* Print CSV: iac_mA,ibat_mA,vac_mV,vbat_mV,temp_C */
-        Serial.print(pkt.iac_mA);   Serial.print(',');
-        Serial.print(pkt.ibat_mA);  Serial.print(',');
-        Serial.print(pkt.vac_mV);   Serial.print(',');
-        Serial.print(pkt.vbat_mV);  Serial.print(',');
+        /* Print CSV: iac_mA,ibat_mA,vac_mV,vbat_mV,temp_C,pressH_mV,fan1_pct,Tmotor_mV,extra */
+        Serial.print(pkt.iac_mA);    Serial.print(',');
+        Serial.print(pkt.ibat_mA);   Serial.print(',');
+        Serial.print(pkt.vac_mV);    Serial.print(',');
+        Serial.print(pkt.vbat_mV);   Serial.print(',');
 
         int16_t temp_raw = (int16_t)pkt.temp_cdeg;
         if (pkt.temp_cdeg == 0xFFFF) {
-            Serial.println("ERR");
+            Serial.print("ERR");
         } else {
             Serial.print(temp_raw / 10);
             Serial.print('.');
-            Serial.println(abs(temp_raw % 10));
+            Serial.print(abs(temp_raw % 10));
         }
+        Serial.print(',');
+        Serial.print(pkt.pressH_mbar); Serial.print(',');
+        Serial.print(pkt.fan1_pwm);    Serial.print(',');
+        Serial.print(pkt.Tmotor_cdeg); Serial.print(',');
+        Serial.println(pkt.extra_value);
 
         /* Blink on each received packet */
         digitalWrite(LED_PIN, !digitalRead(LED_PIN));
