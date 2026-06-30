@@ -4,20 +4,28 @@
 
 #include <stdint.h>
 
-/*
- * Packet layout — 10 bytes, little-endian uint16_t each:
- *   [0..1]  iac_mA    — AC input current (mA)
- *   [2..3]  ibat_mA   — battery current  (mA)
- *   [4..5]  vac_mV    — AC input voltage (mV)
- *   [6..7]  vbat_mV   — battery voltage  (mV)
- *   [8..9]  temp_cdeg — temperature in 0.1 °C units; interpret as int16_t on receiver
+/* Packet layout — 16 bytes, little-endian uint16_t × 8.
+ * Both sides are LE + packed, so receiver can memcpy straight into this struct.
+ *   [0..1]   iac_mA      — AC input current (mA)
+ *   [2..3]   ibat_mA     — battery current  (mA)
+ *   [4..5]   vac_mV      — AC input voltage (mV)
+ *   [6..7]   vbat_mV     — battery voltage  (mV)
+ *   [8..9]   temp_cdeg   — MLX temp × 10 °C (int16_t); 0xFFFF = error
+ *   [10..11] pressH_mbar — H2 pressure sensor, raw ADC mV (calibrate per sensor)
+ *   [12..13] fan1_pwm    — fan 1 duty cycle (%)
+ *   [14..15] Tmotor_cdeg — motor temp sensor, raw ADC mV (calibrate per sensor)
+ * Max nRF24 DPL payload = 32 bytes → headroom for 8 more uint16_t fields.
  */
 typedef struct {
     uint16_t iac_mA;
     uint16_t ibat_mA;
     uint16_t vac_mV;
     uint16_t vbat_mV;
-    uint16_t temp_cdeg;  /* (int16_t cast) temp * 10 */
+    uint16_t temp_cdeg;
+    uint16_t pressH_mbar;
+    uint16_t fan1_pwm;
+    uint16_t Tmotor_cdeg;
+    uint16_t extra_value;
 } TelemetryPacket_t;
 
 /* Try up to 3 times to initialise the radio.
