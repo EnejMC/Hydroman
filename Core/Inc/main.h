@@ -49,6 +49,8 @@ extern "C" {
 
 /* USER CODE END EM */
 
+void HAL_TIM_MspPostInit(TIM_HandleTypeDef *htim);
+
 /* Exported functions prototypes ---------------------------------------------*/
 void Error_Handler(void);
 
@@ -57,20 +59,26 @@ void Error_Handler(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
+#define pressH_Pin GPIO_PIN_2
+#define pressH_GPIO_Port GPIOA
+#define tempMotor_Pin GPIO_PIN_3
+#define tempMotor_GPIO_Port GPIOA
+#define extra_out_Pin GPIO_PIN_4
+#define extra_out_GPIO_Port GPIOA
 #define SPI_CSN_Pin GPIO_PIN_0
 #define SPI_CSN_GPIO_Port GPIOB
 #define SPI_CE_Pin GPIO_PIN_1
 #define SPI_CE_GPIO_Port GPIOB
 #define SPI_IRQ_Pin GPIO_PIN_2
 #define SPI_IRQ_GPIO_Port GPIOB
-#define cell_short_Pin GPIO_PIN_12
-#define cell_short_GPIO_Port GPIOB
-#define purge_valve_Pin GPIO_PIN_13
-#define purge_valve_GPIO_Port GPIOB
-#define I2C2_int_Pin GPIO_PIN_14
-#define I2C2_int_GPIO_Port GPIOB
-#define BMS_fault_Pin GPIO_PIN_15
-#define BMS_fault_GPIO_Port GPIOB
+#define FAN_1_Pin GPIO_PIN_13
+#define FAN_1_GPIO_Port GPIOB
+#define FAN_2_Pin GPIO_PIN_15
+#define FAN_2_GPIO_Port GPIOB
+#define purge_valve_Pin GPIO_PIN_10
+#define purge_valve_GPIO_Port GPIOA
+#define RC_signal_Pin GPIO_PIN_3
+#define RC_signal_GPIO_Port GPIOB
 #define DCDC__CE_Pin GPIO_PIN_6
 #define DCDC__CE_GPIO_Port GPIOB
 
