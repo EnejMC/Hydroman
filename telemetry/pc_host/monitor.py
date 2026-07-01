@@ -61,7 +61,7 @@ def render(data: dict, stats: dict):
     pressH = data.get("pressH_mbar",  float("nan"))
     fan1   = data.get("fan1_pwm",     float("nan"))
     tmotor = data.get("Tmotor_cdeg",  float("nan"))
-    extra  = data.get("extra_value",  float("nan"))
+    reset_cause = data.get("reset_cause",  float("nan"))
 
     def fmt_val(v, unit, decimals=0):
         if math.isnan(v):
@@ -121,8 +121,13 @@ def render(data: dict, stats: dict):
                  f"{bar(tmotor, 0, 150)}  0-150 degC  {RED}lim 120{RESET}")
     lines.append("")
 
-    lines.append(f"  {CYAN}EXTRA{RESET}")
-    lines.append(f"    {fmt_val(extra, '')}")
+    lines.append(f"  {CYAN}RESET CAUSE{RESET}")
+    if math.isnan(reset_cause):
+        lines.append(f"    {RED}  ---  {RESET}")
+    elif int(reset_cause) & 0x01:
+        lines.append(f"    {RED}IWDG watchdog reset{RESET} (0x{int(reset_cause):02X})")
+    else:
+        lines.append(f"    0x{int(reset_cause):02X}")
     lines.append("")
 
     lines.append(f"  {DIM}{'-' * 42}{RESET}")
@@ -162,11 +167,11 @@ def parse_line(line: str):
         pressH = float(parts[6])
         fan1   = float(parts[7])
         tmotor = float(parts[8])
-        extra  = float(parts[9].strip())
+        reset_cause = float(parts[9].strip())
         return {"iac_mA": iac, "ibat_mA": ibat, "vac_mV": vac,
                 "vbat_mV": vbat, "iset_mA": iset, "temp_C": temp,
                 "pressH_mbar": pressH, "fan1_pwm": fan1,
-                "Tmotor_cdeg": tmotor, "extra_value": extra}
+                "Tmotor_cdeg": tmotor, "reset_cause": reset_cause}
     except ValueError:
         return None
 

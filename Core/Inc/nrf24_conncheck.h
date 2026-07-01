@@ -27,7 +27,7 @@ typedef struct {
     uint16_t pressH_mbar;
     uint16_t fan1_pwm;
     uint8_t  Tmotor_cdeg;
-    uint16_t extra_value;
+    uint16_t reset_cause;   /* RCC reset-cause bitmask, see RSTF_* in main.c */
 } TelemetryPacket_t;
 #pragma pack(pop)
 

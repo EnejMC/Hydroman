@@ -63,6 +63,8 @@ ADC_HandleTypeDef hadc1;
 I2C_HandleTypeDef hi2c1;
 I2C_HandleTypeDef hi2c2;
 
+IWDG_HandleTypeDef hiwdg;
+
 SPI_HandleTypeDef hspi1;
 
 TIM_HandleTypeDef htim3;
@@ -85,6 +87,8 @@ stopwatch_handle_t stopwatch_fan;
 float pressH2 = 0;
 float tempM = 0;
 
+static uint16_t g_reset_cause = 0;   /* captured once at boot */
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -97,6 +101,7 @@ static void MX_I2C1_Init(void);
 static void MX_SPI1_Init(void);
 static void MX_TIM3_Init(void);
 static void MX_TIM15_Init(void);
+static void MX_IWDG_Init(void);
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
@@ -151,6 +156,31 @@ static float lpf(float input, float *state, uint8_t n)
 {
     *state += (input - *state) / n;
     return *state;
+}
+
+/* Reset-cause bitmask reported in telemetry (reset_cause field). */
+#define RSTF_IWDG   (1u << 0)   /* independent watchdog — the hang catcher */
+#define RSTF_WWDG   (1u << 1)   /* window watchdog                        */
+#define RSTF_SOFT   (1u << 2)   /* software reset (NVIC_SystemReset)      */
+#define RSTF_PIN    (1u << 3)   /* external NRST pin                      */
+#define RSTF_POR    (1u << 4)   /* power-on / brown-out                   */
+#define RSTF_LPWR   (1u << 5)   /* illegal low-power / option-byte load   */
+
+/* Read the RCC reset-cause flags once at boot, then clear them so the value
+ * reflects only the most recent reset. Must be called before anything else
+ * clears the flags. */
+static uint16_t read_reset_cause(void)
+{
+    uint16_t cause = 0;
+    if (__HAL_RCC_GET_FLAG(RCC_FLAG_IWDGRST)) cause |= RSTF_IWDG;
+    if (__HAL_RCC_GET_FLAG(RCC_FLAG_WWDGRST)) cause |= RSTF_WWDG;
+    if (__HAL_RCC_GET_FLAG(RCC_FLAG_SFTRST))  cause |= RSTF_SOFT;
+    if (__HAL_RCC_GET_FLAG(RCC_FLAG_PINRST))  cause |= RSTF_PIN;
+    if (__HAL_RCC_GET_FLAG(RCC_FLAG_BORRST))  cause |= RSTF_POR;
+    if (__HAL_RCC_GET_FLAG(RCC_FLAG_LPWRRST) ||
+        __HAL_RCC_GET_FLAG(RCC_FLAG_OBLRST))  cause |= RSTF_LPWR;
+    __HAL_RCC_CLEAR_RESET_FLAGS();
+    return cause;
 }
 
 
@@ -235,7 +265,9 @@ int main(void)
   MX_SPI1_Init();
   MX_TIM3_Init();
   MX_TIM15_Init();
+  MX_IWDG_Init();
   /* USER CODE BEGIN 2 */
+  g_reset_cause = read_reset_cause();   /* capture before anything clears flags */
   printf("Kontroler laufa");
   nrf_telem_init();          /* tries 3x; continues even if radio absent */
   MLX90614_Init(&mlx, &hi2c2, MLX90614_DEFAULT_ADDR);
@@ -243,6 +275,7 @@ int main(void)
 
   HAL_TIM_PWM_Start(&htim15, TIM_CHANNEL_2);
   HAL_ADCEx_Calibration_Start(&hadc1, ADC_SINGLE_ENDED);
+  HAL_IWDG_Refresh(&hiwdg);   /* long setup below; keep watchdog fed */
 
   //@100% 210mA
   //@95%  100mA
@@ -258,6 +291,7 @@ int main(void)
   HAL_Delay(200);
   HAL_GPIO_WritePin(purge_valve_GPIO_Port, purge_valve_Pin, GPIO_PIN_RESET);
   TIMUT_stopwatch_set_time_mark(&stopwatch1);
+  HAL_IWDG_Refresh(&hiwdg);   /* DCDC_init above can be slow on first run */
 
   TelemetryPacket_t tpkt = {0};
 
@@ -319,7 +353,7 @@ int main(void)
 	    //tpkt.Tmotor_cdeg = tempM;
 	    tpkt.fan1_pwm    = fan_speed(temp, 50, 55);
 	    tpkt.temp_cdeg = temp;
-	    tpkt.extra_value = adc_read_ch(ADC_CHANNEL_4);
+	    tpkt.reset_cause = g_reset_cause;
 
 	    /*
 	    if(temp >= 55){
@@ -332,6 +366,10 @@ int main(void)
 
 	    /* --- transmit telemetry via nRF24 (1 Hz, no-op if radio absent) ---- */
 	    nrf_telem_poll(&tpkt);
+
+	    /* Kick the watchdog: if the loop hangs (e.g. stuck I2C) for longer
+	     * than the IWDG timeout (~4 s) the MCU resets instead of freezing. */
+	    HAL_IWDG_Refresh(&hiwdg);
 
     /* USER CODE END WHILE */
 
@@ -356,9 +394,10 @@ void SystemClock_Config(void)
   /** Initializes the RCC Oscillators according to the specified parameters
   * in the RCC_OscInitTypeDef structure.
   */
-  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI;
+  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI|RCC_OSCILLATORTYPE_LSI;
   RCC_OscInitStruct.HSIState = RCC_HSI_ON;
   RCC_OscInitStruct.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
+  RCC_OscInitStruct.LSIState = RCC_LSI_ON;
   RCC_OscInitStruct.PLL.PLLState = RCC_PLL_NONE;
   if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
   {
@@ -541,6 +580,35 @@ static void MX_I2C2_Init(void)
   /* USER CODE BEGIN I2C2_Init 2 */
 
   /* USER CODE END I2C2_Init 2 */
+
+}
+
+/**
+  * @brief IWDG Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_IWDG_Init(void)
+{
+
+  /* USER CODE BEGIN IWDG_Init 0 */
+
+  /* USER CODE END IWDG_Init 0 */
+
+  /* USER CODE BEGIN IWDG_Init 1 */
+
+  /* USER CODE END IWDG_Init 1 */
+  hiwdg.Instance = IWDG;
+  hiwdg.Init.Prescaler = IWDG_PRESCALER_256;
+  hiwdg.Init.Window = 4095;
+  hiwdg.Init.Reload = 500;
+  if (HAL_IWDG_Init(&hiwdg) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN IWDG_Init 2 */
+
+  /* USER CODE END IWDG_Init 2 */
 
 }
 

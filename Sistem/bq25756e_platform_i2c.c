@@ -48,12 +48,32 @@ extern uint8_t bq25756e_wire_read_byte(void);
 #ifdef BQ25756E_PLATFORM_STM32
 static I2C_HandleTypeDef* bq25756e_i2c_handle = NULL;
 
+/* Finite per-transfer timeout (ms). Replaces HAL_MAX_DELAY so a stuck bus or
+ * a NACKing/absent BQ25756E can no longer block the main loop forever. */
+#define BQ25756E_I2C_TIMEOUT_MS  25
+
 /**
  * @brief Sets the I2C handle for STM32 platforms.
  * @param hi2c Pointer to the I2C_HandleTypeDef structure.
  */
 void bq25756e_i2c_set_handle(I2C_HandleTypeDef* hi2c) {
     bq25756e_i2c_handle = hi2c;
+}
+
+/**
+ * @brief Recover the I2C peripheral after a failed transfer.
+ *
+ * A timeout or bus error can leave the HAL/peripheral in a BUSY state where
+ * every subsequent transfer fails. DeInit + Init runs the MSP teardown/setup
+ * (GPIO + clock), which clears the peripheral state and, on STM32G4, releases
+ * a bus stuck by a slave holding SDA. Only invoked on the error path.
+ */
+static void bq25756e_i2c_recover(void) {
+    if (bq25756e_i2c_handle == NULL) {
+        return;
+    }
+    HAL_I2C_DeInit(bq25756e_i2c_handle);
+    HAL_I2C_Init(bq25756e_i2c_handle);
 }
 #endif /* BQ25756E_PLATFORM_STM32 */
 
@@ -75,12 +95,14 @@ void bq25756e_i2c_write_register(uint8_t device_address, uint8_t reg, uint8_t va
     if (bq25756e_i2c_handle == NULL) {
         return;
     }
-    HAL_I2C_Mem_Write(bq25756e_i2c_handle,
-                      (uint16_t)(device_address << 1),
-                      reg,
-                      I2C_MEMADD_SIZE_8BIT,
-                      &value, 1,
-                      HAL_MAX_DELAY);
+    if (HAL_I2C_Mem_Write(bq25756e_i2c_handle,
+                          (uint16_t)(device_address << 1),
+                          reg,
+                          I2C_MEMADD_SIZE_8BIT,
+                          &value, 1,
+                          BQ25756E_I2C_TIMEOUT_MS) != HAL_OK) {
+        bq25756e_i2c_recover();
+    }
 #endif
 }
 
@@ -108,12 +130,14 @@ void bq25756e_i2c_write_register16(uint8_t device_address, uint8_t reg, uint16_t
     data_payload[0] = (uint8_t)(value & 0xFF);        /* LSB */
     data_payload[1] = (uint8_t)((value >> 8) & 0xFF); /* MSB */
 
-    HAL_I2C_Mem_Write(bq25756e_i2c_handle,
-                      (uint16_t)(device_address << 1),
-                      reg,
-                      I2C_MEMADD_SIZE_8BIT,
-                      data_payload, 2,
-                      HAL_MAX_DELAY);
+    if (HAL_I2C_Mem_Write(bq25756e_i2c_handle,
+                          (uint16_t)(device_address << 1),
+                          reg,
+                          I2C_MEMADD_SIZE_8BIT,
+                          data_payload, 2,
+                          BQ25756E_I2C_TIMEOUT_MS) != HAL_OK) {
+        bq25756e_i2c_recover();
+    }
 #endif
 }
 
@@ -149,9 +173,10 @@ uint8_t bq25756e_i2c_read_register(uint8_t device_address, uint8_t reg) {
                          reg,
                          I2C_MEMADD_SIZE_8BIT,
                          &data, 1,
-                         HAL_MAX_DELAY) == HAL_OK) {
+                         BQ25756E_I2C_TIMEOUT_MS) == HAL_OK) {
         return data;
     }
+    bq25756e_i2c_recover();
     return 0;
 #endif
 }
@@ -191,10 +216,11 @@ uint16_t bq25756e_i2c_read_register16(uint8_t device_address, uint8_t reg) {
                          reg,
                          I2C_MEMADD_SIZE_8BIT,
                          data_buffer, 2,
-                         HAL_MAX_DELAY) == HAL_OK) {
+                         BQ25756E_I2C_TIMEOUT_MS) == HAL_OK) {
         /* BQ25756E sends LSB first */
         return ((uint16_t)data_buffer[1] << 8) | data_buffer[0];
     }
+    bq25756e_i2c_recover();
     return 0;
 #endif
 }

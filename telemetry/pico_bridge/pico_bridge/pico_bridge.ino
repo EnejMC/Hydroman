@@ -14,12 +14,12 @@
  *   [11..12] pressH_mbar — H2 pressure, mbar
  *   [13..14] fan1_pwm    — fan 1 duty cycle (raw CCR count)
  *   [15]     Tmotor_cdeg — motor NTC temp, whole °C uint8
- *   [16..17] extra_value — spare
+ *   [16..17] reset_cause — RCC reset-cause bitmask (bit0=IWDG watchdog reset)
  *
  * CSV output (10 fields per line):
- *   iac,ibat,vac,vbat,iset,temp_C,pressH,fan1,tmotor,extra\n
- *   e.g.: 1250,4800,8500,12400,2000,43,350,1000,38,6000\n
- *         1250,4800,8500,12400,2000,ERR,350,1000,38,6000\n  (temp error)
+ *   iac,ibat,vac,vbat,iset,temp_C,pressH,fan1,tmotor,reset_cause\n
+ *   e.g.: 1250,4800,8500,12400,2000,43,350,1000,38,0\n
+ *         1250,4800,8500,12400,2000,ERR,350,1000,38,1\n  (temp err + IWDG reset)
  *
  * Wiring (SPI0):
  *   nRF24 SCK  → GP2
@@ -67,7 +67,7 @@ typedef struct {
     uint16_t pressH_mbar;
     uint16_t fan1_pwm;
     uint8_t  Tmotor_cdeg;  /* whole °C */
-    uint16_t extra_value;
+    uint16_t reset_cause;  /* RCC reset-cause bitmask, bit0=IWDG */
 } TelemetryPacket_t;
 #pragma pack(pop)
 
@@ -138,7 +138,7 @@ void loop() {
         radio.read(&pkt, PKT_LEN);
         g_rx_count++;
 
-        /* CSV: iac,ibat,vac,vbat,iset,temp,pressH,fan1,tmotor,extra */
+        /* CSV: iac,ibat,vac,vbat,iset,temp,pressH,fan1,tmotor,reset_cause */
         Serial.print(pkt.iac_mA);       Serial.print(',');
         Serial.print(pkt.ibat_mA);      Serial.print(',');
         Serial.print(pkt.vac_mV);       Serial.print(',');
@@ -155,7 +155,7 @@ void loop() {
         Serial.print(pkt.pressH_mbar);  Serial.print(',');
         Serial.print(pkt.fan1_pwm);     Serial.print(',');
         Serial.print(pkt.Tmotor_cdeg);  Serial.print(',');
-        Serial.println(pkt.extra_value);
+        Serial.println(pkt.reset_cause);
 
         digitalWrite(LED_PIN, !digitalRead(LED_PIN));
     }

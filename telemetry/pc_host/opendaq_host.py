@@ -14,7 +14,7 @@ Signals (Float64):
     pressH_mbar — H2 pressure         [mbar]
     fan1_pwm    — fan 1 PWM count
     Tmotor_cdeg — motor NTC temp      [°C]
-    extra_value — spare
+    reset_cause — RCC reset-cause bitmask (bit0=IWDG watchdog reset)
 
 DewesoftX — add BOTH connections:
     daq.ns://127.0.0.1:7420       (native streaming — actual data)
@@ -48,7 +48,7 @@ CHANNEL_DEFS = [
     ("pressH_mbar",  "mbar", "H2 pressure"),
     ("fan1_pwm",     "",     "Fan 1 PWM count"),
     ("Tmotor_cdeg",  "degC", "Motor temperature (NTC)"),
-    ("extra_value",  "",     "Extra value"),
+    ("reset_cause",  "",     "Reset cause bitmask (bit0=IWDG)"),
 ]
 
 
@@ -131,7 +131,7 @@ class PicoBridge:
             pressH = float(parts[6])
             fan1   = float(parts[7])
             tmotor = float(parts[8])
-            extra  = float(parts[9].strip())
+            reset_cause = float(parts[9].strip())
         except ValueError:
             print(f"[parse]  {line!r}")
             return
@@ -145,7 +145,7 @@ class PicoBridge:
         self._channels.push("pressH_mbar", pressH)
         self._channels.push("fan1_pwm",    fan1)
         self._channels.push("Tmotor_cdeg", tmotor)
-        self._channels.push("extra_value", extra)
+        self._channels.push("reset_cause", reset_cause)
 
         print(
             f"IAC={iac:>6.0f} mA  "
@@ -156,7 +156,8 @@ class PicoBridge:
             f"T={'ERR' if math.isnan(temp) else f'{temp:.0f}'} °C  "
             f"PRESS={pressH:>5.0f} mbar  "
             f"FAN={fan1:>5.0f}  "
-            f"TMOTOR={tmotor:>3.0f} °C"
+            f"TMOTOR={tmotor:>3.0f} °C  "
+            f"RST={'IWDG' if int(reset_cause) & 0x01 else int(reset_cause)}"
         )
 
 
