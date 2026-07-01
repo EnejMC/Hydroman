@@ -1,7 +1,7 @@
 """
 monitor.py — live terminal display of Hydroman telemetry
 
-Reads the Pico WH USB-CDC serial port and shows all 5 channels
+Reads the Pico WH USB-CDC serial port and shows all 8 channels
 updating in place. No openDAQ needed — pure pyserial.
 
 Usage:
@@ -52,11 +52,15 @@ def render(data: dict, stats: dict):
     """Render the full dashboard to a string (printed all at once to avoid flicker)."""
     lines = []
 
-    iac  = data.get("iac_mA",  float("nan"))
-    ibat = data.get("ibat_mA", float("nan"))
-    vac  = data.get("vac_mV",  float("nan"))
-    vbat = data.get("vbat_mV", float("nan"))
-    temp = data.get("temp_C",  float("nan"))
+    iac    = data.get("iac_mA",    float("nan"))
+    ibat   = data.get("ibat_mA",   float("nan"))
+    vac    = data.get("vac_mV",    float("nan"))
+    vbat   = data.get("vbat_mV",   float("nan"))
+    temp   = data.get("temp_C",    float("nan"))
+    pressH = data.get("pressH_mV",    float("nan"))
+    fan1   = data.get("fan1_pct",     float("nan"))
+    tmotor = data.get("Tmotor_mV",    float("nan"))
+    extra  = data.get("extra_value",  float("nan"))
 
     def fmt_val(v, unit, decimals=0):
         if math.isnan(v):
@@ -91,7 +95,28 @@ def render(data: dict, stats: dict):
     temp_color = RED if (not math.isnan(temp) and temp > 60) else RESET
     lines.append(f"  {CYAN}TEMP (MLX90614 object){RESET}")
     lines.append(f"    {temp_color}{fmt_val(temp, 'degC', 1)}{RESET}  "
-                 f"{bar(temp, 0, 80)}  0-80 degC")
+                 f"{bar(temp, 0, 80)}  0-80 degC {RED}lim 60{RESET}")
+    lines.append("")
+
+    pressH_color = RED if (not math.isnan(pressH) and pressH > 600) else RESET
+    lines.append(f"  {CYAN}PRESS H2{RESET}")
+    lines.append(f"    {pressH_color}{fmt_val(pressH, 'mbar')}{RESET}  "
+                 f"{bar(pressH, 0, 700)}  0-700 mbar  {RED}lim 600{RESET}")
+    lines.append("")
+
+    lines.append(f"  {CYAN}FAN1 duty{RESET}")
+    lines.append(f"    {fmt_val(fan1, '%')}  "
+                 f"{bar(fan1, 0, 100)}  0-100 %")
+    lines.append("")
+
+    tmotor_color = RED if (not math.isnan(tmotor) and tmotor > 120) else RESET
+    lines.append(f"  {CYAN}TMOTOR{RESET}")
+    lines.append(f"    {tmotor_color}{fmt_val(tmotor, 'degC', 1)}{RESET}  "
+                 f"{bar(tmotor, 0, 150)}  0-150 degC  {RED}lim 120{RESET}")
+    lines.append("")
+
+    lines.append(f"  {CYAN}EXTRA{RESET}")
+    lines.append(f"    {fmt_val(extra, '')}")
     lines.append("")
 
     lines.append(f"  {DIM}{'-' * 42}{RESET}")
@@ -117,18 +142,24 @@ def parse_line(line: str):
         return {"_error": "RADIO_INIT_FAIL — check nRF24 wiring"}
 
     parts = line.split(",")
-    if len(parts) != 5:
+    if len(parts) != 9:
         return None
 
     try:
-        iac   = float(parts[0])
-        ibat  = float(parts[1])
-        vac   = float(parts[2])
-        vbat  = float(parts[3])
+        iac    = float(parts[0])
+        ibat   = float(parts[1])
+        vac    = float(parts[2])
+        vbat   = float(parts[3])
         temp_s = parts[4].strip()
-        temp  = float("nan") if temp_s == "ERR" else float(temp_s)
+        temp   = float("nan") if temp_s == "ERR" else float(temp_s)
+        pressH = float(parts[5])
+        fan1   = float(parts[6])
+        tmotor = float(parts[7])
+        extra  = float(parts[8].strip())
         return {"iac_mA": iac, "ibat_mA": ibat, "vac_mV": vac,
-                "vbat_mV": vbat, "temp_C": temp}
+                "vbat_mV": vbat, "temp_C": temp,
+                "pressH_mV": pressH, "fan1_pct": fan1,
+                "Tmotor_mV": tmotor, "extra_value": extra}
     except ValueError:
         return None
 

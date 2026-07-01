@@ -37,7 +37,7 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-#define MIN_PURGE_PERIOD 1000 //10000
+#define MIN_PURGE_PERIOD 10000 //10000
 #define PURGE_LENGTH 300
 
 #define SERIES_RESISTOR 10000.0f
@@ -180,7 +180,7 @@ int main(void)
   /* USER CODE BEGIN 2 */
   printf("Kontroler laufa");
   nrf_telem_init();          /* tries 3x; continues even if radio absent */
-  MLX90614_Init(&mlx, &hi2c1, MLX90614_DEFAULT_ADDR);
+  MLX90614_Init(&mlx, &hi2c2, MLX90614_DEFAULT_ADDR);
   HAL_Delay(500);
 
   HAL_TIM_PWM_Start(&htim15, TIM_CHANNEL_2);
@@ -193,7 +193,7 @@ int main(void)
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-  DCDC_init(&hi2c2);
+  DCDC_init(&hi2c1);
   stopwatch_handle_t stopwatch1;
   TIMUT_stopwatch_set_time_mark(&stopwatch1);
 
@@ -242,7 +242,7 @@ int main(void)
 
 	    tempM -> ntc 10k
 	    */
-	    pressH2 = ((float)adc_read_ch(ADC_CHANNEL_3) * 3300.0f / 4095.0f - 500.0f) / 2.0f;
+	    pressH2 = ((float)adc_read_ch(ADC_CHANNEL_3) * 2900.0f / 4095.0f - 500.0f) / 4.0f;
 	    tempM = adc_read_ch(ADC_CHANNEL_4); // * 3300U / 4095U;
 	    tempM = (uint16_t)(convert_ntc_temp(tempM) + 0.5f);	//get whole value
 	    tpkt.pressH_mbar = pressH2;

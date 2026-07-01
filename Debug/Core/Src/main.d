@@ -21,10 +21,7 @@ Core/Src/main.o: ../Core/Src/main.c ../Core/Inc/main.h \
  ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_adc.h \
  ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_ll_adc.h \
  ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_adc_ex.h \
- ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_dac.h \
- ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_dac_ex.h \
  ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_exti.h \
- ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_fdcan.h \
  ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_flash.h \
  ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_flash_ex.h \
  ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_flash_ramfunc.h \
@@ -38,12 +35,12 @@ Core/Src/main.o: ../Core/Src/main.c ../Core/Inc/main.h \
  ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_tim_ex.h \
  ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_uart.h \
  ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_uart_ex.h \
- /home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/DCDC.h \
- /home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/bq25756e.h \
- /home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/bq25756e_platform_config.h \
- /home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/bq25756e_platform_i2c.h \
- /home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/bq25756e.h \
- /home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/timing_utils.h \
+ C:/Users/Aljaz/STM32CubeIDE/workspace_1.16.0/Hydroman/Sistem/Include/DCDC.h \
+ C:/Users/Aljaz/STM32CubeIDE/workspace_1.16.0/Hydroman/Sistem/Include/bq25756e.h \
+ C:/Users/Aljaz/STM32CubeIDE/workspace_1.16.0/Hydroman/Sistem/Include/bq25756e_platform_config.h \
+ C:/Users/Aljaz/STM32CubeIDE/workspace_1.16.0/Hydroman/Sistem/Include/bq25756e_platform_i2c.h \
+ C:/Users/Aljaz/STM32CubeIDE/workspace_1.16.0/Hydroman/Sistem/Include/bq25756e.h \
+ C:/Users/Aljaz/STM32CubeIDE/workspace_1.16.0/Hydroman/Sistem/Include/timing_utils.h \
  ../Core/Inc/mlx90614.h ../Core/Inc/main.h ../Core/Inc/nrf24_conncheck.h
 ../Core/Inc/main.h:
 ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal.h:
@@ -68,10 +65,7 @@ Core/Src/main.o: ../Core/Src/main.c ../Core/Inc/main.h \
 ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_adc.h:
 ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_ll_adc.h:
 ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_adc_ex.h:
-../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_dac.h:
-../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_dac_ex.h:
 ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_exti.h:
-../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_fdcan.h:
 ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_flash.h:
 ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_flash_ex.h:
 ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_flash_ramfunc.h:
@@ -85,12 +79,12 @@ Core/Src/main.o: ../Core/Src/main.c ../Core/Inc/main.h \
 ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_tim_ex.h:
 ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_uart.h:
 ../Drivers/STM32G4xx_HAL_Driver/Inc/stm32g4xx_hal_uart_ex.h:
-/home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/DCDC.h:
-/home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/bq25756e.h:
-/home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/bq25756e_platform_config.h:
-/home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/bq25756e_platform_i2c.h:
-/home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/bq25756e.h:
-/home/uporabnik/Documents/ULFE/Hydroman/CubeIDE/Hydroman/Sistem/Include/timing_utils.h:
+C:/Users/Aljaz/STM32CubeIDE/workspace_1.16.0/Hydroman/Sistem/Include/DCDC.h:
+C:/Users/Aljaz/STM32CubeIDE/workspace_1.16.0/Hydroman/Sistem/Include/bq25756e.h:
+C:/Users/Aljaz/STM32CubeIDE/workspace_1.16.0/Hydroman/Sistem/Include/bq25756e_platform_config.h:
+C:/Users/Aljaz/STM32CubeIDE/workspace_1.16.0/Hydroman/Sistem/Include/bq25756e_platform_i2c.h:
+C:/Users/Aljaz/STM32CubeIDE/workspace_1.16.0/Hydroman/Sistem/Include/bq25756e.h:
+C:/Users/Aljaz/STM32CubeIDE/workspace_1.16.0/Hydroman/Sistem/Include/timing_utils.h:
 ../Core/Inc/mlx90614.h:
 ../Core/Inc/main.h:
 ../Core/Inc/nrf24_conncheck.h:

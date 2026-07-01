@@ -13,4 +13,4 @@
 ../Core/Src/nrf24_conncheck.c:113:16:nrf_init	8	static
 ../Core/Src/nrf24_conncheck.c:142:16:nrf_send_payload	32	static
 ../Core/Src/nrf24_conncheck.c:175:9:nrf_telem_init	16	static
-../Core/Src/nrf24_conncheck.c:190:6:nrf_telem_poll	32	static
+../Core/Src/nrf24_conncheck.c:190:6:nrf_telem_poll	24	static
