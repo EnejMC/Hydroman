@@ -47,8 +47,9 @@
 
 /* LPF smoothing factor N: output += (input - output) / N
  * Larger N = more smoothing / lower cutoff. */
-#define LPF_N_PRESS  16
-#define LPF_N_TEMP   8
+#define LPF_N_PRESS  	16
+#define LPF_N_TEMPM   	16
+#define LPF_N_TEMPH2	16
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -71,7 +72,7 @@ UART_HandleTypeDef huart3;
 
 /* USER CODE BEGIN PV */
 static MLX90614_t mlx;
-static char uart_buf[64];
+//static char uart_buf[64];
 static uint8_t purging = 0;
 uint16_t low_iset_set = 1500;
 uint16_t max_iset_set = 6500;
@@ -181,6 +182,34 @@ uint8_t fan_speed(uint8_t temp_celica, uint8_t min_pwm, uint8_t target_temp){
 	return fan_pwm;
 }
 
+uint8_t IR_read() {
+	float temp;
+	static float temph2_state  = 0.0f;
+//	    int   len;
+		switch (MLX90614_ReadTobj1(&mlx, &temp))
+		{
+		  case MLX90614_OK:
+		  {
+			temp = lpf(temp, &temph2_state, LPF_N_TEMPH2);
+//	        int32_t t      = (int32_t)(temp * 100.0f);
+//	        int32_t whole  = t / 100;
+//	        int32_t frac   = t % 100;
+//	        if (frac < 0) frac = -frac;
+//	        len = snprintf(uart_buf, sizeof(uart_buf), "TOBJ1: %ld.%02ld C\r\n", whole, frac);
+			break;
+		  }
+		  case MLX90614_ERR_FLAG:
+			temp = 0xF;
+//	        len = snprintf(uart_buf, sizeof(uart_buf), "MLX ERR FLAG\r\n");
+			break;
+		  default:
+			temp = 0xF;
+//	        len = snprintf(uart_buf, sizeof(uart_buf), "I2C ERR\r\n");
+			break;
+		}
+		return (uint8_t)(temp * 10.0f);
+}
+
 
 
 /* USER CODE END 0 */
@@ -250,6 +279,8 @@ int main(void)
   while (1)
   {
 
+	  uint8_t temp = IR_read();
+
 		 DCDC_init(&hi2c1);
 		 DCDC_routine(&tpkt.vac_mV, &tpkt.iac_mA, &tpkt.vbat_mV, &tpkt.ibat_mA, &tpkt.iset_mA, low_iset_set, max_iset_set);
 	  // PWM FAN
@@ -277,11 +308,6 @@ int main(void)
 			purging = 0;
 		}
 
-
-
-
-
-
 	    /* --- read sensor values -------------------------------------------- */
 	    //TelemetryPacket_t tpkt = {0};
 	    //DCDC_get_measurements(&tpkt.vac_mV, &tpkt.iac_mA, &tpkt.vbat_mV, &tpkt.ibat_mA);
@@ -297,43 +323,19 @@ int main(void)
 	    tempM -> ntc 10k
 	    */
 	    static float press_state = 0.0f;
-	    static float temp_state  = 0.0f;
+	    static float tempM_state  = 0.0f;
+
 	    pressH2 = lpf(((float)adc_read_ch(ADC_CHANNEL_3) * 2900.0f / 4095.0f - 500.0f) / 4.0f,
 	                  &press_state, LPF_N_PRESS);
 	    tempM   = lpf(convert_ntc_temp(adc_read_ch(ADC_CHANNEL_4)),
-	                  &temp_state, LPF_N_TEMP);
-	    pressH2 = ((float)adc_read_ch(ADC_CHANNEL_3) * 2900.0f / 4095.0f - 500.0f) / 4.0f;
-	    tempM = adc_read_ch(ADC_CHANNEL_4); // * 3300U / 4095U;
-	    tpkt.Tmotor_cdeg = (uint8_t)(convert_ntc_temp(tempM) + 0.5f);	//get whole value
-	    //tempM = (uint16_t)(convert_ntc_temp(tempM) + 0.5f);	//get whole value
+	                  &tempM_state, LPF_N_TEMPM);
+	    tpkt.Tmotor_cdeg = (uint8_t)(tempM + 0.5f);
 	    tpkt.pressH_mbar = pressH2;
 	    //tpkt.Tmotor_cdeg = tempM;
-	    tpkt.fan1_pwm    = fan_speed(tpkt.temp_cdeg, 50, 55);
+	    tpkt.fan1_pwm    = fan_speed(temp, 50, 55);
+	    tpkt.temp_cdeg = temp;
 	    tpkt.extra_value = 6000;
 
-	    float temp;
-	    int   len;
-	    switch (MLX90614_ReadTobj1(&mlx, &temp))
-	    {
-	      case MLX90614_OK:
-	      {
-	        tpkt.temp_cdeg = (uint8_t)(temp * 10.0f);
-	        int32_t t      = (int32_t)(temp * 100.0f);
-	        int32_t whole  = t / 100;
-	        int32_t frac   = t % 100;
-	        if (frac < 0) frac = -frac;
-	        len = snprintf(uart_buf, sizeof(uart_buf), "TOBJ1: %ld.%02ld C\r\n", whole, frac);
-	        break;
-	      }
-	      case MLX90614_ERR_FLAG:
-	        tpkt.temp_cdeg = 0xFF;
-	        len = snprintf(uart_buf, sizeof(uart_buf), "MLX ERR FLAG\r\n");
-	        break;
-	      default:
-	        tpkt.temp_cdeg = 0xFF;
-	        len = snprintf(uart_buf, sizeof(uart_buf), "I2C ERR\r\n");
-	        break;
-	    }
 	    /*
 	    if(temp >= 55){
 	    			DCDC_idle();
