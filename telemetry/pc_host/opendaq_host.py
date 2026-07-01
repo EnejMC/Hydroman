@@ -34,11 +34,15 @@ import opendaq as daq
 # ---------------------------------------------------------------------------
 CHANNEL_DEFS = [
     # (attribute_name,  unit,  description)
-    ("iac_mA",  "mA",  "AC input current"),
-    ("ibat_mA", "mA",  "Battery current"),
-    ("vac_mV",  "mV",  "AC input voltage"),
-    ("vbat_mV", "mV",  "Battery voltage"),
-    ("temp_C",  "degC","Object temperature (MLX90614)"),
+    ("iac_mA",    "mA",   "AC input current"),
+    ("ibat_mA",   "mA",   "Battery current"),
+    ("vac_mV",    "mV",   "AC input voltage"),
+    ("vbat_mV",   "mV",   "Battery voltage"),
+    ("temp_C",    "degC", "Object temperature (MLX90614)"),
+    ("pressH_mV", "mbar", "H2 pressure"),
+    ("fan1_pct",  "%",    "Fan 1 duty cycle"),
+    ("Tmotor_mV",    "degC", "Motor temperature (NTC)"),
+    ("extra_value",  "",    "Extra value"),
 ]
 
 
@@ -106,33 +110,44 @@ class PicoBridge:
             return
 
         parts = line.split(",")
-        if len(parts) != 5:
+        if len(parts) != 9:
             print(f"[bad]    {line!r}")
             return
 
         try:
-            iac   = float(parts[0])
-            ibat  = float(parts[1])
-            vac   = float(parts[2])
-            vbat  = float(parts[3])
+            iac    = float(parts[0])
+            ibat   = float(parts[1])
+            vac    = float(parts[2])
+            vbat   = float(parts[3])
             temp_s = parts[4].strip()
-            temp  = float("nan") if temp_s == "ERR" else float(temp_s)
+            temp   = float("nan") if temp_s == "ERR" else float(temp_s)
+            pressH = float(parts[5])
+            fan1   = float(parts[6])
+            tmotor = float(parts[7])
+            extra  = float(parts[8].strip())
         except ValueError:
             print(f"[parse]  {line!r}")
             return
 
-        self._channels.push("iac_mA",  iac)
-        self._channels.push("ibat_mA", ibat)
-        self._channels.push("vac_mV",  vac)
-        self._channels.push("vbat_mV", vbat)
-        self._channels.push("temp_C",  temp)
+        self._channels.push("iac_mA",    iac)
+        self._channels.push("ibat_mA",   ibat)
+        self._channels.push("vac_mV",    vac)
+        self._channels.push("vbat_mV",   vbat)
+        self._channels.push("temp_C",    temp)
+        self._channels.push("pressH_mV", pressH)
+        self._channels.push("fan1_pct",  fan1)
+        self._channels.push("Tmotor_mV", tmotor)
+        self._channels.push("extra_value", extra)
 
         print(
             f"IAC={iac:>6.0f} mA  "
             f"IBAT={ibat:>6.0f} mA  "
             f"VAC={vac:>6.0f} mV  "
             f"VBAT={vbat:>6.0f} mV  "
-            f"T={'ERR' if math.isnan(temp) else f'{temp:.1f}'} °C"
+            f"T={'ERR' if math.isnan(temp) else f'{temp:.1f}'} °C  "
+            f"PRESS={pressH:>5.0f} mV  "
+            f"FAN={fan1:>3.0f}%  "
+            f"TMOTOR={tmotor:>5.0f} mV"
         )
 
 
