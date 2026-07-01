@@ -21,10 +21,11 @@ typedef struct {
     uint16_t ibat_mA;
     uint16_t vac_mV;
     uint16_t vbat_mV;
-    uint16_t temp_cdeg;
+    uint16_t iset_mA;
+    uint8_t temp_cdeg;
     uint16_t pressH_mbar;
     uint16_t fan1_pwm;
-    uint16_t Tmotor_cdeg;
+    uint8_t Tmotor_cdeg;
     uint16_t extra_value;
 } TelemetryPacket_t;
 

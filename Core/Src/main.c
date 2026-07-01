@@ -76,7 +76,10 @@ static uint8_t purging = 0;
 uint16_t low_iset_set = 1500;
 uint16_t max_iset_set = 6500;
 
-uint8_t FAN_PWM = 50;	//should be in % pwm for fan
+stopwatch_handle_t stopwatch1;
+stopwatch_handle_t stopwatch_fan;
+
+//int16_t FAN_PWM = 50;	//should be in % pwm for fan
 
 float pressH2 = 0;
 float tempM = 0;
@@ -149,6 +152,37 @@ static float lpf(float input, float *state, uint8_t n)
     return *state;
 }
 
+
+uint8_t fan_speed(uint8_t temp_celica, uint8_t min_pwm, uint8_t target_temp){
+	static uint8_t slope = 1;
+	static uint8_t fan_pwm = 0;
+	static uint8_t max_pwm = 100;
+	static uint32_t ramp_interval = 20;
+	static uint8_t min_hys = 40;
+	static uint8_t max_hys = 0;
+	min_hys = target_temp - 5;
+	max_hys = target_temp;
+
+
+	if((temp_celica > max_hys) && (fan_pwm != max_pwm) && TIMUT_stopwatch_has_X_ms_passed(&stopwatch_fan, ramp_interval)){
+		//ramp-up fan
+		fan_pwm += slope;
+		TIMUT_stopwatch_set_time_mark(&stopwatch_fan);
+
+	} else if ((temp_celica < min_hys) && (fan_pwm != min_pwm) && TIMUT_stopwatch_has_X_ms_passed(&stopwatch_fan, ramp_interval)){
+		//ramp_down fan
+		fan_pwm -= slope;
+		TIMUT_stopwatch_set_time_mark(&stopwatch_fan);
+	}
+
+	  uint16_t ccr2_fan = (uint16_t)(2000L * fan_pwm / 100);
+	  __HAL_TIM_SET_COMPARE(&htim15, TIM_CHANNEL_2, ccr2_fan);
+
+	return fan_pwm;
+}
+
+
+
 /* USER CODE END 0 */
 
 /**
@@ -204,20 +238,26 @@ int main(void)
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   DCDC_init(&hi2c1);
-  stopwatch_handle_t stopwatch1;
+
+  //PURGE ob začetku
+  HAL_GPIO_WritePin(purge_valve_GPIO_Port, purge_valve_Pin, GPIO_PIN_SET);
+  HAL_Delay(200);
+  HAL_GPIO_WritePin(purge_valve_GPIO_Port, purge_valve_Pin, GPIO_PIN_RESET);
   TIMUT_stopwatch_set_time_mark(&stopwatch1);
+
+  TelemetryPacket_t tpkt = {0};
 
   while (1)
   {
 
 		 DCDC_init(&hi2c1);
-		 DCDC_routine(low_iset_set, max_iset_set);
+		 DCDC_routine(&tpkt.vac_mV, &tpkt.iac_mA, &tpkt.vbat_mV, &tpkt.ibat_mA, &tpkt.iset_mA, low_iset_set, max_iset_set);
 	  // PWM FAN
 //		  f_pwm = TIM_CLK / (PSC+1) / (ARR+1)
 //		  CCR2  = (ARR+1) × duty% / 100
 		  // 50% duty:
-	  	  uint16_t ccr2_fan = (uint16_t)(2000L * FAN_PWM / 100);
-		  __HAL_TIM_SET_COMPARE(&htim15, TIM_CHANNEL_2, ccr2_fan);
+	  	  //uint16_t ccr2_fan = (uint16_t)(2000L * FAN_PWM / 100);
+		  //__HAL_TIM_SET_COMPARE(&htim15, TIM_CHANNEL_2, ccr2_fan);
 
 
 //		 DCDC_init(&hi2c2);
@@ -238,9 +278,13 @@ int main(void)
 		}
 
 
+
+
+
+
 	    /* --- read sensor values -------------------------------------------- */
-	    TelemetryPacket_t tpkt = {0};
-	    DCDC_get_measurements(&tpkt.vac_mV, &tpkt.iac_mA, &tpkt.vbat_mV, &tpkt.ibat_mA);
+	    //TelemetryPacket_t tpkt = {0};
+	    //DCDC_get_measurements(&tpkt.vac_mV, &tpkt.iac_mA, &tpkt.vbat_mV, &tpkt.ibat_mA);
 	    /* ADC channels: PA2=IN3 (H2 pressure), PA3=IN4 (motor temp)
 	    pressH2 -> od 0,5V do 2V pri 0,5bar ?? -> adc-500 *
 	    moralo bi bit 1v na 0,5bar (range 4V, 2bar(30psi))
@@ -258,9 +302,13 @@ int main(void)
 	                  &press_state, LPF_N_PRESS);
 	    tempM   = lpf(convert_ntc_temp(adc_read_ch(ADC_CHANNEL_4)),
 	                  &temp_state, LPF_N_TEMP);
+	    pressH2 = ((float)adc_read_ch(ADC_CHANNEL_3) * 2900.0f / 4095.0f - 500.0f) / 4.0f;
+	    tempM = adc_read_ch(ADC_CHANNEL_4); // * 3300U / 4095U;
+	    tpkt.Tmotor_cdeg = (uint8_t)(convert_ntc_temp(tempM) + 0.5f);	//get whole value
+	    //tempM = (uint16_t)(convert_ntc_temp(tempM) + 0.5f);	//get whole value
 	    tpkt.pressH_mbar = pressH2;
-	    tpkt.Tmotor_cdeg = tempM;
-	    tpkt.fan1_pwm    = (uint16_t)FAN_PWM;
+	    //tpkt.Tmotor_cdeg = tempM;
+	    tpkt.fan1_pwm    = fan_speed(tpkt.temp_cdeg, 50, 55);
 	    tpkt.extra_value = 6000;
 
 	    float temp;
@@ -269,7 +317,7 @@ int main(void)
 	    {
 	      case MLX90614_OK:
 	      {
-	        tpkt.temp_cdeg = (uint16_t)(int16_t)(temp * 10.0f);
+	        tpkt.temp_cdeg = (uint8_t)(temp * 10.0f);
 	        int32_t t      = (int32_t)(temp * 100.0f);
 	        int32_t whole  = t / 100;
 	        int32_t frac   = t % 100;
@@ -278,11 +326,11 @@ int main(void)
 	        break;
 	      }
 	      case MLX90614_ERR_FLAG:
-	        tpkt.temp_cdeg = 0xFFFF;
+	        tpkt.temp_cdeg = 0xFF;
 	        len = snprintf(uart_buf, sizeof(uart_buf), "MLX ERR FLAG\r\n");
 	        break;
 	      default:
-	        tpkt.temp_cdeg = 0xFFFF;
+	        tpkt.temp_cdeg = 0xFF;
 	        len = snprintf(uart_buf, sizeof(uart_buf), "I2C ERR\r\n");
 	        break;
 	    }

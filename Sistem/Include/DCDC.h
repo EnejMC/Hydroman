@@ -61,7 +61,10 @@ void DCDC_init(I2C_HandleTypeDef *i2c_h);
 
 //rutinsko preverjeranje napak, vrne kodo napake -> definirane v enum
 //če vrne 0 potem je vse uredu
-uint8_t DCDC_routine(uint16_t low_iset, uint16_t max_iset);
+uint8_t DCDC_routine(	uint16_t *vac_mV, uint16_t *iac_mA,
+						uint16_t *vbat_mV, uint16_t *ibat_mA,
+						uint16_t *iset_mA,
+						uint16_t low_iset, uint16_t max_iset);
 
 //nastavitev v idle mode, vhodni tok omejen na 1A
 void DCDC_idle(void);
@@ -73,7 +76,7 @@ void DCDC_race(void);
 uint16_t DCDC_MPPT_test(void);	//vrne napetsost pri kateri mpp v mV
 
 //funkcija za počasno spreminjanje vhodnega toka
-void DCDC_currentRamp(uint16_t koncna_napetost, uint16_t slope, uint32_t ramp_interval);
+uint16_t DCDC_currentRamp(uint16_t koncna_napetost, uint16_t slope, uint32_t ramp_interval);
 
 //funkcija za vklop(1) in izklop(0) polnjenja
 void DCDC_OnOff(uint8_t OnOff);

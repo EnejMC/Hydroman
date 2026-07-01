@@ -109,35 +109,39 @@ uint16_t DCDC_MPPT_test(){
 	return 0;
 }
 
-uint8_t DCDC_routine(uint16_t low_iset, uint16_t max_iset){
+uint8_t DCDC_routine(	uint16_t *vac_mV, uint16_t *iac_mA,
+						uint16_t *vbat_mV, uint16_t *ibat_mA,
+						uint16_t *iset_mA,
+						uint16_t low_iset, uint16_t max_iset){
+	//*vac_mV -> napetost na vhodu
+	//*iac_mA -> vhodni tok
+	//*vbat_mV -> napetost na izhodu
+	//*ibat_mA -> izhodni tok
+	//*iset_mA -> trenutna meja vhodnega toka
 	//low_iset -> najnižja nastavitev omejitve vhodnega toka
 	//max_iset -> najvišja nastavitev omejitve vhodnega toka
 
 	//preleti registre in preveri če je prišlo do napake
-	static uint16_t vac = 0;
-	static uint16_t iac = 0;
-	static uint16_t vbat = 0;
-	static uint16_t ibat = 0;
-	vac = bq25756e_get_vac_adc(&DCDC_handle_t);
-	iac = bq25756e_get_iac_adc(&DCDC_handle_t);
-	vbat = bq25756e_get_vbat_adc(&DCDC_handle_t);
-	ibat = bq25756e_get_ibat_adc(&DCDC_handle_t);
+	*vac_mV = bq25756e_get_vac_adc(&DCDC_handle_t);
+	*iac_mA = bq25756e_get_iac_adc(&DCDC_handle_t);
+	*vbat_mV = bq25756e_get_vbat_adc(&DCDC_handle_t);
+	*ibat_mA = bq25756e_get_ibat_adc(&DCDC_handle_t);
 
 	//želimo da je prvi sunek toka kar se da majhen, in potem ramp up do maksimuma
 	//preverimo če napetost na kondijih pade pod 11.5V, če ja dvignemo tok
-	if(vbat < 11500){
-		DCDC_currentRamp(max_iset, 50, 50);
-	}	else if (vbat > 11700){
-		DCDC_currentRamp(low_iset, 50, 5);
+	if(*vbat_mV < 11500){
+		*iset_mA = DCDC_currentRamp(max_iset, 50, 50);
+	}	else if (*vbat_mV > 11700){
+		*iset_mA = DCDC_currentRamp(low_iset, 50, 5);
 	}
 
-	if(vac < 6500){
+	if(*vac_mV < 6500){
 		return InputUV;
-	} else if (vac > 14000){
+	} else if (*vac_mV > 14000){
 		return InputOV;
-	} else if (iac > 6000){
+	} else if (*iac_mA > 6000){
 		return InputOC;
-	} else if (vbat < 11000){
+	} else if (*vbat_mV < 11000){
 		/*
 		//Včasih se polnjenje zašteka, rešimo tako da ciklamo onoff
 		 DCDC_OnOff(0);
@@ -145,7 +149,7 @@ uint8_t DCDC_routine(uint16_t low_iset, uint16_t max_iset){
 		 DCDC_OnOff(1);
 		 */
 		return CapUV;
-	} else if (vbat > 13000){
+	} else if (*vbat_mV > 13000){
 		return CapOV;
 	} else if (0x01 & bq25756e_get_fault_status(&DCDC_handle_t)){
 		return NapakaIC;
@@ -160,7 +164,7 @@ void DCDC_OnOff(uint8_t OnOff){
 
 }
 
-void DCDC_currentRamp(uint16_t koncni_tok, uint16_t slope, uint32_t ramp_interval){
+uint16_t DCDC_currentRamp(uint16_t koncni_tok, uint16_t slope, uint32_t ramp_interval){
 	//koncni_tok in slope mora biti deljiv s 50
 #if 1
 	//CurrentRamp, blocking mode, da ne obremenimo celice preveč sunkovito
@@ -183,6 +187,8 @@ void DCDC_currentRamp(uint16_t koncni_tok, uint16_t slope, uint32_t ramp_interva
 	} else if (koncni_tok == temp){
 		//nastavitev koncana
 	}
+
+	return temp;
 
 #endif
 }

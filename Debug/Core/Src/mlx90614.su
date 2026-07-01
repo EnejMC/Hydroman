@@ -1,4 +1,0 @@
-../Core/Src/mlx90614.c:6:6:MLX90614_Init	24	static
-../Core/Src/mlx90614.c:12:24:read_reg	48	static
-../Core/Src/mlx90614.c:27:17:MLX90614_ReadTobj1	16	static
-../Core/Src/mlx90614.c:32:17:MLX90614_ReadTa	16	static
