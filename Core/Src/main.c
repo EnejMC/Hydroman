@@ -43,7 +43,12 @@
 #define SERIES_RESISTOR 10000.0f
 #define NOMINAL_RESISTANCE 10000.0f
 #define NOMINAL_TEMP 25.0f
-#define B_COEFFICIENT 3950.0f	//CHECK AGAIN
+#define B_COEFFICIENT 3380.0f	//CHECK AGAIN
+
+/* LPF smoothing factor N: output += (input - output) / N
+ * Larger N = more smoothing / lower cutoff. */
+#define LPF_N_PRESS  16
+#define LPF_N_TEMP   8
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -71,7 +76,7 @@ static uint8_t purging = 0;
 uint16_t low_iset_set = 1500;
 uint16_t max_iset_set = 6500;
 
-int16_t FAN_PWM = 50;	//should be in % pwm for fan
+uint8_t FAN_PWM = 50;	//should be in % pwm for fan
 
 float pressH2 = 0;
 float tempM = 0;
@@ -138,6 +143,11 @@ float convert_ntc_temp(uint16_t adc_value) {
     return temperature_c;
 }
 
+static float lpf(float input, float *state, uint8_t n)
+{
+    *state += (input - *state) / n;
+    return *state;
+}
 
 /* USER CODE END 0 */
 
@@ -242,9 +252,12 @@ int main(void)
 
 	    tempM -> ntc 10k
 	    */
-	    pressH2 = ((float)adc_read_ch(ADC_CHANNEL_3) * 2900.0f / 4095.0f - 500.0f) / 4.0f;
-	    tempM = adc_read_ch(ADC_CHANNEL_4); // * 3300U / 4095U;
-	    tempM = (uint16_t)(convert_ntc_temp(tempM) + 0.5f);	//get whole value
+	    static float press_state = 0.0f;
+	    static float temp_state  = 0.0f;
+	    pressH2 = lpf(((float)adc_read_ch(ADC_CHANNEL_3) * 2900.0f / 4095.0f - 500.0f) / 4.0f,
+	                  &press_state, LPF_N_PRESS);
+	    tempM   = lpf(convert_ntc_temp(adc_read_ch(ADC_CHANNEL_4)),
+	                  &temp_state, LPF_N_TEMP);
 	    tpkt.pressH_mbar = pressH2;
 	    tpkt.Tmotor_cdeg = tempM;
 	    tpkt.fan1_pwm    = (uint16_t)FAN_PWM;
