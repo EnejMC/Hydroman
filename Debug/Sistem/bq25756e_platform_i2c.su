@@ -1,7 +1,0 @@
-../Sistem/bq25756e_platform_i2c.c:55:6:bq25756e_i2c_set_handle	16	static
-../Sistem/bq25756e_platform_i2c.c:68:6:bq25756e_i2c_write_register	32	static
-../Sistem/bq25756e_platform_i2c.c:96:6:bq25756e_i2c_write_register16	40	static
-../Sistem/bq25756e_platform_i2c.c:128:9:bq25756e_i2c_read_register	40	static
-../Sistem/bq25756e_platform_i2c.c:168:10:bq25756e_i2c_read_register16	40	static
-../Sistem/bq25756e_platform_i2c.c:211:6:bq25756e_i2c_modify_register	32	static
-../Sistem/bq25756e_platform_i2c.c:235:6:bq25756e_i2c_modify_register_bits	32	static
