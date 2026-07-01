@@ -71,7 +71,10 @@ static uint8_t purging = 0;
 uint16_t low_iset_set = 1500;
 uint16_t max_iset_set = 6500;
 
-int16_t FAN_PWM = 50;	//should be in % pwm for fan
+stopwatch_handle_t stopwatch1;
+stopwatch_handle_t stopwatch_fan;
+
+//int16_t FAN_PWM = 50;	//should be in % pwm for fan
 
 float pressH2 = 0;
 float tempM = 0;
@@ -139,6 +142,37 @@ float convert_ntc_temp(uint16_t adc_value) {
 }
 
 
+
+uint8_t fan_speed(uint8_t temp_celica, uint8_t min_pwm, uint8_t target_temp){
+	static uint8_t slope = 1;
+	static uint8_t fan_pwm = 0;
+	static uint8_t max_pwm = 100;
+	static uint32_t ramp_interval = 20;
+	static uint8_t min_hys = 40;
+	static uint8_t max_hys = 0;
+	min_hys = target_temp - 5;
+	max_hys = target_temp;
+
+
+	if((temp_celica > max_hys) && (fan_pwm != max_pwm) && TIMUT_stopwatch_has_X_ms_passed(&stopwatch_fan, ramp_interval)){
+		//ramp-up fan
+		fan_pwm += slope;
+		TIMUT_stopwatch_set_time_mark(&stopwatch_fan);
+
+	} else if ((temp_celica < min_hys) && (fan_pwm != min_pwm) && TIMUT_stopwatch_has_X_ms_passed(&stopwatch_fan, ramp_interval)){
+		//ramp_down fan
+		fan_pwm -= slope;
+		TIMUT_stopwatch_set_time_mark(&stopwatch_fan);
+	}
+
+	  uint16_t ccr2_fan = (uint16_t)(2000L * fan_pwm / 100);
+	  __HAL_TIM_SET_COMPARE(&htim15, TIM_CHANNEL_2, ccr2_fan);
+
+	return fan_pwm;
+}
+
+
+
 /* USER CODE END 0 */
 
 /**
@@ -194,7 +228,11 @@ int main(void)
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   DCDC_init(&hi2c1);
-  stopwatch_handle_t stopwatch1;
+
+  //PURGE ob začetku
+  HAL_GPIO_WritePin(purge_valve_GPIO_Port, purge_valve_Pin, GPIO_PIN_SET);
+  HAL_Delay(200);
+  HAL_GPIO_WritePin(purge_valve_GPIO_Port, purge_valve_Pin, GPIO_PIN_RESET);
   TIMUT_stopwatch_set_time_mark(&stopwatch1);
 
   TelemetryPacket_t tpkt = {0};
@@ -208,8 +246,8 @@ int main(void)
 //		  f_pwm = TIM_CLK / (PSC+1) / (ARR+1)
 //		  CCR2  = (ARR+1) × duty% / 100
 		  // 50% duty:
-	  	  uint16_t ccr2_fan = (uint16_t)(2000L * FAN_PWM / 100);
-		  __HAL_TIM_SET_COMPARE(&htim15, TIM_CHANNEL_2, ccr2_fan);
+	  	  //uint16_t ccr2_fan = (uint16_t)(2000L * FAN_PWM / 100);
+		  //__HAL_TIM_SET_COMPARE(&htim15, TIM_CHANNEL_2, ccr2_fan);
 
 
 //		 DCDC_init(&hi2c2);
@@ -228,6 +266,10 @@ int main(void)
 			TIMUT_stopwatch_set_time_mark(&stopwatch1);
 			purging = 0;
 		}
+
+
+
+
 
 
 	    /* --- read sensor values -------------------------------------------- */
@@ -250,7 +292,7 @@ int main(void)
 	    //tempM = (uint16_t)(convert_ntc_temp(tempM) + 0.5f);	//get whole value
 	    tpkt.pressH_mbar = pressH2;
 	    //tpkt.Tmotor_cdeg = tempM;
-	    tpkt.fan1_pwm    = (uint16_t)FAN_PWM;
+	    tpkt.fan1_pwm    = fan_speed(tpkt.temp_cdeg, 50, 55);
 	    tpkt.extra_value = 6000;
 
 	    float temp;

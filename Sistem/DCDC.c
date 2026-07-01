@@ -177,19 +177,18 @@ uint16_t DCDC_currentRamp(uint16_t koncni_tok, uint16_t slope, uint32_t ramp_int
 		temp += slope;
 		bq25756e_set_input_current_limit(&DCDC_handle_t, temp);
 		TIMUT_stopwatch_set_time_mark(&stopwatch_ramp);
-		return temp;
 
 	} else if ((koncni_tok < temp) && TIMUT_stopwatch_has_X_ms_passed(&stopwatch_ramp, ramp_interval)){
 		//slope down
 		temp -= slope;
 		bq25756e_set_input_current_limit(&DCDC_handle_t, temp);
 		TIMUT_stopwatch_set_time_mark(&stopwatch_ramp);
-		return temp;
 
 	} else if (koncni_tok == temp){
 		//nastavitev koncana
-		return temp;
 	}
+
+	return temp;
 
 #endif
 }
