@@ -16,18 +16,20 @@
  *   [14..15] Tmotor_cdeg — motor temp sensor, raw ADC mV (calibrate per sensor)
  * Max nRF24 DPL payload = 32 bytes → headroom for 8 more uint16_t fields.
  */
+#pragma pack(push, 1)
 typedef struct {
     uint16_t iac_mA;
     uint16_t ibat_mA;
     uint16_t vac_mV;
     uint16_t vbat_mV;
     uint16_t iset_mA;
-    uint8_t temp_cdeg;
+    uint8_t  temp_cdeg;
     uint16_t pressH_mbar;
     uint16_t fan1_pwm;
-    uint8_t Tmotor_cdeg;
+    uint8_t  Tmotor_cdeg;
     uint16_t extra_value;
 } TelemetryPacket_t;
+#pragma pack(pop)
 
 /* Try up to 3 times to initialise the radio.
  * Returns 1 if the chip was found, 0 if absent — never blocks forever. */

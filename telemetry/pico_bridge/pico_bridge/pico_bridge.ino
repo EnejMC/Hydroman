@@ -1,22 +1,27 @@
 /*
  * pico_bridge.ino — nRF24 RX → USB-CDC bridge for Raspberry Pi Pico WH
  *
- * Receives the 10-byte telemetry packet from the STM32G483 and forwards it
+ * Receives the 18-byte telemetry packet from the STM32G483 and forwards it
  * as an ASCII CSV line over USB serial (115200 baud) once per packet.
  *
- * Packet from STM32 (little-endian uint16_t × 5):
- *   [0..1]  iac_mA    — AC input current, mA
- *   [2..3]  ibat_mA   — battery current, mA
- *   [4..5]  vac_mV    — AC input voltage, mV
- *   [6..7]  vbat_mV   — battery voltage, mV
- *   [8..9]  temp_cdeg — temperature × 10 °C, signed int16 (0xFFFF = error)
+ * Packet from STM32 (little-endian, #pragma pack(1), 18 bytes):
+ *   [0..1]   iac_mA      — AC input current, mA
+ *   [2..3]   ibat_mA     — battery current, mA
+ *   [4..5]   vac_mV      — AC input voltage, mV
+ *   [6..7]   vbat_mV     — battery voltage, mV
+ *   [8..9]   iset_mA     — input current setpoint, mA
+ *   [10]     temp_cdeg   — MLX temp, whole °C uint8 (0xFF = error)
+ *   [11..12] pressH_mbar — H2 pressure, mbar
+ *   [13..14] fan1_pwm    — fan 1 duty cycle (raw CCR count)
+ *   [15]     Tmotor_cdeg — motor NTC temp, whole °C uint8
+ *   [16..17] extra_value — spare
  *
- * CSV output (one line per received packet):
- *   iac_mA,ibat_mA,vac_mV,vbat_mV,temp_C\n
- *   e.g.: 1250,4800,8500,12400,23.5\n
- *         1250,4800,8500,12400,ERR\n   (sensor error)
+ * CSV output (10 fields per line):
+ *   iac,ibat,vac,vbat,iset,temp_C,pressH,fan1,tmotor,extra\n
+ *   e.g.: 1250,4800,8500,12400,2000,43,350,1000,38,6000\n
+ *         1250,4800,8500,12400,2000,ERR,350,1000,38,6000\n  (temp error)
  *
- * Wiring (SPI0, verify against your board):
+ * Wiring (SPI0):
  *   nRF24 SCK  → GP2
  *   nRF24 MOSI → GP3
  *   nRF24 MISO → GP4
@@ -31,7 +36,7 @@
  *   Address: 0x31 0x4E 0x6F 0x64 0x65 ("1Node")
  *   Dynamic payloads: ON | Auto-ack: ON | PA: LOW
  *
- * Board: Raspberry Pi Pico (rp2040:rp2040:rpipico)
+ * Board: Raspberry Pi Pico W (rp2040:rp2040:rpipicow)
  * Core:  earlephilhower/arduino-pico
  * Lib:   RF24 by nRF24 (TMRh20)
  */
@@ -49,20 +54,25 @@ RF24 radio(PIN_CE, PIN_CSN);
 static const uint8_t PIPE_ADDR[5] = {0x31, 0x4E, 0x6F, 0x64, 0x65};
 #define RF_CHANNEL  76
 
-/* ---- packet layout (matches STM32 TelemetryPacket_t) -------------------- */
-#define PKT_LEN  10
+/* ---- packet layout (must match STM32 TelemetryPacket_t exactly) ---------- */
+#define PKT_LEN  18
 #pragma pack(push, 1)
 typedef struct {
     uint16_t iac_mA;
     uint16_t ibat_mA;
     uint16_t vac_mV;
     uint16_t vbat_mV;
-    uint16_t temp_cdeg;   /* interpret as int16_t; 0xFFFF = sensor error */
+    uint16_t iset_mA;
+    uint8_t  temp_cdeg;    /* whole °C; 0xFF = sensor error */
+    uint16_t pressH_mbar;
+    uint16_t fan1_pwm;
+    uint8_t  Tmotor_cdeg;  /* whole °C */
+    uint16_t extra_value;
 } TelemetryPacket_t;
 #pragma pack(pop)
 
 /* ---- status LED ---------------------------------------------------------- */
-#define LED_PIN  LED_BUILTIN   /* Pico W/WH: CYW43 GPIO; standard Pico: GP25 */
+#define LED_PIN  LED_BUILTIN
 
 static bool radio_ok = false;
 
@@ -71,13 +81,9 @@ void setup() {
     digitalWrite(LED_PIN, LOW);
 
     Serial.begin(115200);
-    /* Wait for USB-CDC host to attach (up to 5 s) */
     unsigned long t0 = millis();
     while (!Serial && (millis() - t0) < 5000) { delay(10); }
 
-    /* SPI0 on Pico: SCK=GP2, MOSI=GP3, MISO=GP4
-     * Do NOT call SPI.setCS() — RF24 bit-bangs CSN itself via GPIO.
-     * Letting hardware SPI also drive CSN would conflict. */
     SPI.setRX(4);
     SPI.setTX(3);
     SPI.setSCK(2);
@@ -85,7 +91,6 @@ void setup() {
 
     if (!radio.begin(&SPI)) {
         radio_ok = false;
-        /* Keep reporting so we don't miss this message */
     } else {
         radio.setChannel(RF_CHANNEL);
         radio.setDataRate(RF24_250KBPS);
@@ -96,6 +101,7 @@ void setup() {
 
         radio.openReadingPipe(1, PIPE_ADDR);
         radio.startListening();
+        radio.flush_rx();   /* discard any stale FIFO data from startup */
 
         radio_ok = true;
         digitalWrite(LED_PIN, HIGH);
@@ -105,7 +111,6 @@ void setup() {
 static uint32_t g_rx_count = 0;
 
 void loop() {
-    /* Heartbeat every 2 s — always printed so host can diagnose */
     static unsigned long last_hb = 0;
     if (millis() - last_hb >= 2000) {
         last_hb = millis();
@@ -124,26 +129,34 @@ void loop() {
     }
 
     if (radio.available()) {
+        uint8_t sz = radio.getDynamicPayloadSize();
+        if (sz != PKT_LEN) {
+            radio.flush_rx();
+            return;
+        }
         TelemetryPacket_t pkt;
         radio.read(&pkt, PKT_LEN);
         g_rx_count++;
 
-        /* Print CSV: iac_mA,ibat_mA,vac_mV,vbat_mV,temp_C */
-        Serial.print(pkt.iac_mA);   Serial.print(',');
-        Serial.print(pkt.ibat_mA);  Serial.print(',');
-        Serial.print(pkt.vac_mV);   Serial.print(',');
-        Serial.print(pkt.vbat_mV);  Serial.print(',');
+        /* CSV: iac,ibat,vac,vbat,iset,temp,pressH,fan1,tmotor,extra */
+        Serial.print(pkt.iac_mA);       Serial.print(',');
+        Serial.print(pkt.ibat_mA);      Serial.print(',');
+        Serial.print(pkt.vac_mV);       Serial.print(',');
+        Serial.print(pkt.vbat_mV);      Serial.print(',');
+        Serial.print(pkt.iset_mA);      Serial.print(',');
 
-        int16_t temp_raw = (int16_t)pkt.temp_cdeg;
-        if (pkt.temp_cdeg == 0xFFFF) {
-            Serial.println("ERR");
+        if (pkt.temp_cdeg == 0xFF) {
+            Serial.print("ERR");
         } else {
-            Serial.print(temp_raw / 10);
-            Serial.print('.');
-            Serial.println(abs(temp_raw % 10));
+            Serial.print(pkt.temp_cdeg);
         }
+        Serial.print(',');
 
-        /* Blink on each received packet */
+        Serial.print(pkt.pressH_mbar);  Serial.print(',');
+        Serial.print(pkt.fan1_pwm);     Serial.print(',');
+        Serial.print(pkt.Tmotor_cdeg);  Serial.print(',');
+        Serial.println(pkt.extra_value);
+
         digitalWrite(LED_PIN, !digitalRead(LED_PIN));
     }
 }

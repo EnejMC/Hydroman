@@ -5,11 +5,16 @@ Reads the Pico USB-CDC serial port (ASCII CSV, 1 Hz) and publishes 5 signals
 via openDAQ native streaming + OPC UA so DewesoftX can connect.
 
 Signals (Float64):
-    iac_mA    — AC input current  [mA]
-    ibat_mA   — battery current   [mA]
-    vac_mV    — AC input voltage  [mV]
-    vbat_mV   — battery voltage   [mV]
-    temp_C    — object temperature [°C]  (NaN on sensor error)
+    iac_mA      — AC input current    [mA]
+    ibat_mA     — battery current     [mA]
+    vac_mV      — AC input voltage    [mV]
+    vbat_mV     — battery voltage     [mV]
+    iset_mA     — input current setpt [mA]
+    temp_C      — MLX object temp     [°C]   (NaN on sensor error)
+    pressH_mbar — H2 pressure         [mbar]
+    fan1_pwm    — fan 1 PWM count
+    Tmotor_cdeg — motor NTC temp      [°C]
+    extra_value — spare
 
 DewesoftX — add BOTH connections:
     daq.ns://127.0.0.1:7420       (native streaming — actual data)
@@ -34,15 +39,16 @@ import opendaq as daq
 # ---------------------------------------------------------------------------
 CHANNEL_DEFS = [
     # (attribute_name,  unit,  description)
-    ("iac_mA",    "mA",   "AC input current"),
-    ("ibat_mA",   "mA",   "Battery current"),
-    ("vac_mV",    "mV",   "AC input voltage"),
-    ("vbat_mV",   "mV",   "Battery voltage"),
-    ("temp_C",    "degC", "Object temperature (MLX90614)"),
-    ("pressH_mV", "mbar", "H2 pressure"),
-    ("fan1_pct",  "%",    "Fan 1 duty cycle"),
-    ("Tmotor_mV",    "degC", "Motor temperature (NTC)"),
-    ("extra_value",  "",    "Extra value"),
+    ("iac_mA",       "mA",   "AC input current"),
+    ("ibat_mA",      "mA",   "Battery current"),
+    ("vac_mV",       "mV",   "AC input voltage"),
+    ("vbat_mV",      "mV",   "Battery voltage"),
+    ("iset_mA",      "mA",   "Input current setpoint"),
+    ("temp_C",       "degC", "Object temperature (MLX90614)"),
+    ("pressH_mbar",  "mbar", "H2 pressure"),
+    ("fan1_pwm",     "",     "Fan 1 PWM count"),
+    ("Tmotor_cdeg",  "degC", "Motor temperature (NTC)"),
+    ("extra_value",  "",     "Extra value"),
 ]
 
 
@@ -110,7 +116,7 @@ class PicoBridge:
             return
 
         parts = line.split(",")
-        if len(parts) != 9:
+        if len(parts) != 10:
             print(f"[bad]    {line!r}")
             return
 
@@ -119,24 +125,26 @@ class PicoBridge:
             ibat   = float(parts[1])
             vac    = float(parts[2])
             vbat   = float(parts[3])
-            temp_s = parts[4].strip()
+            iset   = float(parts[4])
+            temp_s = parts[5].strip()
             temp   = float("nan") if temp_s == "ERR" else float(temp_s)
-            pressH = float(parts[5])
-            fan1   = float(parts[6])
-            tmotor = float(parts[7])
-            extra  = float(parts[8].strip())
+            pressH = float(parts[6])
+            fan1   = float(parts[7])
+            tmotor = float(parts[8])
+            extra  = float(parts[9].strip())
         except ValueError:
             print(f"[parse]  {line!r}")
             return
 
-        self._channels.push("iac_mA",    iac)
-        self._channels.push("ibat_mA",   ibat)
-        self._channels.push("vac_mV",    vac)
-        self._channels.push("vbat_mV",   vbat)
-        self._channels.push("temp_C",    temp)
-        self._channels.push("pressH_mV", pressH)
-        self._channels.push("fan1_pct",  fan1)
-        self._channels.push("Tmotor_mV", tmotor)
+        self._channels.push("iac_mA",      iac)
+        self._channels.push("ibat_mA",     ibat)
+        self._channels.push("vac_mV",      vac)
+        self._channels.push("vbat_mV",     vbat)
+        self._channels.push("iset_mA",     iset)
+        self._channels.push("temp_C",      temp)
+        self._channels.push("pressH_mbar", pressH)
+        self._channels.push("fan1_pwm",    fan1)
+        self._channels.push("Tmotor_cdeg", tmotor)
         self._channels.push("extra_value", extra)
 
         print(
@@ -144,10 +152,11 @@ class PicoBridge:
             f"IBAT={ibat:>6.0f} mA  "
             f"VAC={vac:>6.0f} mV  "
             f"VBAT={vbat:>6.0f} mV  "
-            f"T={'ERR' if math.isnan(temp) else f'{temp:.1f}'} °C  "
-            f"PRESS={pressH:>5.0f} mV  "
-            f"FAN={fan1:>3.0f}%  "
-            f"TMOTOR={tmotor:>5.0f} mV"
+            f"ISET={iset:>6.0f} mA  "
+            f"T={'ERR' if math.isnan(temp) else f'{temp:.0f}'} °C  "
+            f"PRESS={pressH:>5.0f} mbar  "
+            f"FAN={fan1:>5.0f}  "
+            f"TMOTOR={tmotor:>3.0f} °C"
         )
 
 

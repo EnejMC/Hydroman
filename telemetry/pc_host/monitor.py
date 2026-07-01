@@ -56,10 +56,11 @@ def render(data: dict, stats: dict):
     ibat   = data.get("ibat_mA",   float("nan"))
     vac    = data.get("vac_mV",    float("nan"))
     vbat   = data.get("vbat_mV",   float("nan"))
+    iset   = data.get("iset_mA",   float("nan"))
     temp   = data.get("temp_C",    float("nan"))
-    pressH = data.get("pressH_mV",    float("nan"))
-    fan1   = data.get("fan1_pct",     float("nan"))
-    tmotor = data.get("Tmotor_mV",    float("nan"))
+    pressH = data.get("pressH_mbar",  float("nan"))
+    fan1   = data.get("fan1_pwm",     float("nan"))
+    tmotor = data.get("Tmotor_cdeg",  float("nan"))
     extra  = data.get("extra_value",  float("nan"))
 
     def fmt_val(v, unit, decimals=0):
@@ -90,6 +91,11 @@ def render(data: dict, stats: dict):
     lines.append(f"  {CYAN}IBAT (battery/cap current){RESET}")
     lines.append(f"    {fmt_val(ibat, 'mA')}  "
                  f"{bar(ibat, 0, 10000)}  0-10 A")
+    lines.append("")
+
+    lines.append(f"  {CYAN}ISET (input current setpoint){RESET}")
+    lines.append(f"    {fmt_val(iset, 'mA')}  "
+                 f"{bar(iset, 0, 3000)}  0-3 A")
     lines.append("")
 
     temp_color = RED if (not math.isnan(temp) and temp > 60) else RESET
@@ -142,7 +148,7 @@ def parse_line(line: str):
         return {"_error": "RADIO_INIT_FAIL — check nRF24 wiring"}
 
     parts = line.split(",")
-    if len(parts) != 9:
+    if len(parts) != 10:
         return None
 
     try:
@@ -150,16 +156,17 @@ def parse_line(line: str):
         ibat   = float(parts[1])
         vac    = float(parts[2])
         vbat   = float(parts[3])
-        temp_s = parts[4].strip()
+        iset   = float(parts[4])
+        temp_s = parts[5].strip()
         temp   = float("nan") if temp_s == "ERR" else float(temp_s)
-        pressH = float(parts[5])
-        fan1   = float(parts[6])
-        tmotor = float(parts[7])
-        extra  = float(parts[8].strip())
+        pressH = float(parts[6])
+        fan1   = float(parts[7])
+        tmotor = float(parts[8])
+        extra  = float(parts[9].strip())
         return {"iac_mA": iac, "ibat_mA": ibat, "vac_mV": vac,
-                "vbat_mV": vbat, "temp_C": temp,
-                "pressH_mV": pressH, "fan1_pct": fan1,
-                "Tmotor_mV": tmotor, "extra_value": extra}
+                "vbat_mV": vbat, "iset_mA": iset, "temp_C": temp,
+                "pressH_mbar": pressH, "fan1_pwm": fan1,
+                "Tmotor_cdeg": tmotor, "extra_value": extra}
     except ValueError:
         return None
 

@@ -125,11 +125,11 @@ static uint16_t adc_read_ch(uint32_t channel)
 
 float convert_ntc_temp(uint16_t adc_value) {
     // Prevent division by zero
-    if (adc_value == 0) adc_value = 1;
+    if (adc_value == 0)    adc_value = 1;
+    if (adc_value >= 4095) adc_value = 4094;
 
     // Calculate thermistor resistance
-//    float resistance = SERIES_RESISTOR * ((4095.0f / (float)adc_value) - 1.0f);
-    float resistance = SERIES_RESISTOR * ((4095.0f / (float)adc_value) - 1.0f);
+    float resistance = SERIES_RESISTOR * (float)adc_value / (4095.0f - (float)adc_value);
 
 //    tempM = adc_read_ch(ADC_CHANNEL_4) * 3300U / 4095U; //v mV
 
@@ -185,29 +185,14 @@ uint8_t fan_speed(uint8_t temp_celica, uint8_t min_pwm, uint8_t target_temp){
 uint8_t IR_read() {
 	float temp;
 	static float temph2_state  = 0.0f;
-//	    int   len;
-		switch (MLX90614_ReadTobj1(&mlx, &temp))
-		{
-		  case MLX90614_OK:
-		  {
-			temp = lpf(temp, &temph2_state, LPF_N_TEMPH2);
-//	        int32_t t      = (int32_t)(temp * 100.0f);
-//	        int32_t whole  = t / 100;
-//	        int32_t frac   = t % 100;
-//	        if (frac < 0) frac = -frac;
-//	        len = snprintf(uart_buf, sizeof(uart_buf), "TOBJ1: %ld.%02ld C\r\n", whole, frac);
-			break;
-		  }
-		  case MLX90614_ERR_FLAG:
-			temp = 0xF;
-//	        len = snprintf(uart_buf, sizeof(uart_buf), "MLX ERR FLAG\r\n");
-			break;
-		  default:
-			temp = 0xF;
-//	        len = snprintf(uart_buf, sizeof(uart_buf), "I2C ERR\r\n");
-			break;
-		}
-		return (uint8_t)(temp * 10.0f);
+	switch (MLX90614_ReadTobj1(&mlx, &temp))
+	{
+	  case MLX90614_OK:
+		temp = lpf(temp, &temph2_state, LPF_N_TEMPH2);
+		return (uint8_t)temp;
+	  default:
+		return 0xFF;  /* error sentinel — matches Pico ERR check */
+	}
 }
 
 
@@ -334,7 +319,7 @@ int main(void)
 	    //tpkt.Tmotor_cdeg = tempM;
 	    tpkt.fan1_pwm    = fan_speed(temp, 50, 55);
 	    tpkt.temp_cdeg = temp;
-	    tpkt.extra_value = 6000;
+	    tpkt.extra_value = adc_read_ch(ADC_CHANNEL_4);
 
 	    /*
 	    if(temp >= 55){
