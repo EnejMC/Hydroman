@@ -37,7 +37,7 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-#define MIN_PURGE_PERIOD 10000 //10000
+#define MIN_PURGE_PERIOD 20000 //10000
 #define PURGE_LENGTH 300
 
 #define SERIES_RESISTOR 10000.0f
@@ -115,7 +115,7 @@ static uint16_t adc_read_ch(uint32_t channel)
     ADC_ChannelConfTypeDef cfg = {
         .Channel      = channel,
         .Rank         = ADC_REGULAR_RANK_1,
-        .SamplingTime = ADC_SAMPLETIME_47CYCLES_5, //increase to 614 cycles
+        .SamplingTime = ADC_SAMPLETIME_247CYCLES_5, //increase to 614 cycles
         .SingleDiff   = ADC_SINGLE_ENDED,
         .OffsetNumber = ADC_OFFSET_NONE,
         .Offset       = 0,
@@ -350,7 +350,7 @@ int main(void)
 	    tpkt.Tmotor_cdeg = (uint8_t)(tempM + 0.5f);
 	    tpkt.pressH_mbar = pressH2;
 	    //tpkt.Tmotor_cdeg = tempM;
-	    tpkt.fan1_pwm    = fan_speed(temp, 20, 100, 55);
+	    tpkt.fan1_pwm    = fan_speed(temp, 20, 100, 58);
 	    tpkt.temp_cdeg = temp;
 	    tpkt.reset_cause = g_reset_cause;
 
