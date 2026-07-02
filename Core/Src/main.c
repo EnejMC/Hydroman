@@ -79,6 +79,11 @@ static uint8_t purging = 0;
 uint16_t low_iset_set = 1500;
 uint16_t max_iset_set = 6500;
 
+/* Runtime-adjustable via nRF24 control; #defines above are the power-on
+ * defaults. Changed live by apply_control() from PC commands. */
+uint16_t purge_period_ms = MIN_PURGE_PERIOD;
+uint16_t purge_time_ms   = PURGE_LENGTH;
+
 stopwatch_handle_t stopwatch1;
 stopwatch_handle_t stopwatch_fan;
 
@@ -181,6 +186,30 @@ static uint16_t read_reset_cause(void)
         __HAL_RCC_GET_FLAG(RCC_FLAG_OBLRST))  cause |= RSTF_LPWR;
     __HAL_RCC_CLEAR_RESET_FLAGS();
     return cause;
+}
+
+/* Apply a control command received over nRF24. Only masked fields are touched,
+ * and every value is clamped here so a bad/garbled packet can never drive the
+ * hardware out of its safe range. */
+static void apply_control(const ControlPacket_t *c)
+{
+    if (c->mask & CTRL_MASK_ISET) {
+        uint16_t v = c->max_iset_mA;
+        if (v > 10000) v = 10000;                /* 0..10000 mA */
+        max_iset_set = v;
+    }
+    if (c->mask & CTRL_MASK_PPERIOD) {
+        uint16_t v = c->purge_period_ms;
+        if (v < 1000)  v = 1000;                 /* 1000..40000 ms */
+        if (v > 40000) v = 40000;
+        purge_period_ms = v;
+    }
+    if (c->mask & CTRL_MASK_PTIME) {
+        uint16_t v = c->purge_time_ms;
+        if (v < 50)  v = 50;                      /* 50..500 ms, always < period */
+        if (v > 500) v = 500;
+        purge_time_ms = v;
+    }
 }
 
 
@@ -315,12 +344,12 @@ int main(void)
 		//PURGE
 		//Purganje na osnovi pretečenega časa
 
-		if(TIMUT_stopwatch_has_X_ms_passed(&stopwatch1, MIN_PURGE_PERIOD)){
+		if(TIMUT_stopwatch_has_X_ms_passed(&stopwatch1, purge_period_ms)){
 			HAL_GPIO_WritePin(purge_valve_GPIO_Port, purge_valve_Pin, GPIO_PIN_SET);
 			TIMUT_stopwatch_set_time_mark(&stopwatch1);
 			purging = 1;
 		}
-		if(purging && TIMUT_stopwatch_has_X_ms_passed(&stopwatch1, PURGE_LENGTH)){
+		if(purging && TIMUT_stopwatch_has_X_ms_passed(&stopwatch1, purge_time_ms)){
 			HAL_GPIO_WritePin(purge_valve_GPIO_Port, purge_valve_Pin, GPIO_PIN_RESET);
 			TIMUT_stopwatch_set_time_mark(&stopwatch1);
 			purging = 0;
@@ -353,6 +382,11 @@ int main(void)
 	    tpkt.fan1_pwm    = fan_speed(temp, 20, 100, 58);
 	    tpkt.temp_cdeg = temp;
 	    tpkt.reset_cause = g_reset_cause;
+	    /* echo applied setpoints so the PC can confirm control changes */
+	    tpkt.max_iset_mA     = max_iset_set;
+	    tpkt.purge_period_ms = purge_period_ms;
+	    tpkt.purge_time_ms   = purge_time_ms;
+	    tpkt.arc_cnt          = nrf_get_arc_cnt();   /* lags by one packet */
 
 	    /*
 	    if(temp >= 55){
@@ -363,8 +397,11 @@ int main(void)
 		*/
 //	    HAL_UART_Transmit(&huart3, (uint8_t *)uart_buf, (uint16_t)len, 100);
 
-	    /* --- transmit telemetry via nRF24 (1 Hz, no-op if radio absent) ---- */
-	    nrf_telem_poll(&tpkt);
+	    /* --- transmit telemetry + receive control via nRF24 (1 Hz) -------- */
+	    ControlPacket_t ctrl;
+	    if (nrf_telem_poll(&tpkt, &ctrl)) {
+	        apply_control(&ctrl);
+	    }
 
 	    /* Kick the watchdog: if the loop hangs (e.g. stuck I2C) for longer
 	     * than the IWDG timeout (~4 s) the MCU resets instead of freezing. */

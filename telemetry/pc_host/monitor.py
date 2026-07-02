@@ -69,7 +69,58 @@ def decode_reset_cause(code):
     return names, bool(code & 0x01)
 
 
-def render(data: dict, stats: dict):
+# Control commands the user can type. key -> (telemetry field, lo, hi, unit)
+# The value is range-checked here for feedback; the STM32 also clamps.
+CONTROL_CMDS = {
+    "iset": ("max_iset_mA",     0,    10000, "mA"),
+    "pp":   ("purge_period_ms", 1000, 40000, "ms"),
+    "pt":   ("purge_time_ms",   50,   500,   "ms"),
+}
+
+
+def make_command(buffer: str):
+    """Validate a typed command. Returns (wire_line, feedback, is_error)."""
+    toks = buffer.split()
+    if not toks:
+        return None, "", False
+    key = toks[0].lower()
+    if key in ("q", "quit", "exit"):
+        raise KeyboardInterrupt
+    if key not in CONTROL_CMDS:
+        return None, f"unknown command '{key}' (use iset / pp / pt)", True
+    if len(toks) < 2:
+        return None, f"'{key}' needs a value, e.g. {key} 5000", True
+    try:
+        val = int(float(toks[1]))
+    except ValueError:
+        return None, f"'{toks[1]}' is not a number", True
+    _field, lo, hi, unit = CONTROL_CMDS[key]
+    if val < lo or val > hi:
+        return None, f"{key} out of range ({lo}-{hi} {unit})", True
+    return f"{key} {val}\n", f"sent {key}={val} {unit}", False
+
+
+# Cross-platform single-key reader (non-blocking). Windows uses msvcrt;
+# other platforms fall back to no interactive control.
+if sys.platform == "win32":
+    import msvcrt
+
+    def read_keys():
+        keys = []
+        while msvcrt.kbhit():
+            ch = msvcrt.getwch()
+            if ch in ("\x00", "\xe0"):   # special key prefix — consume 2nd byte
+                if msvcrt.kbhit():
+                    msvcrt.getwch()
+                continue
+            keys.append(ch)
+        return keys
+else:
+    def read_keys():
+        return []
+
+
+def render(data: dict, stats: dict, ctrl: dict):
     """Render the full dashboard to a string (printed all at once to avoid flicker)."""
     lines = []
 
@@ -83,6 +134,7 @@ def render(data: dict, stats: dict):
     fan1   = data.get("fan1_pwm",     float("nan"))
     tmotor = data.get("Tmotor_cdeg",  float("nan"))
     reset_cause = data.get("reset_cause",  float("nan"))
+    arc_cnt = data.get("arc_cnt",  float("nan"))
 
     def fmt_val(v, unit, decimals=0):
         if math.isnan(v):
@@ -166,6 +218,16 @@ def render(data: dict, stats: dict):
                      f"{color}{', '.join(names)}{RESET}")
     lines.append("")
 
+    lines.append(f"  {CYAN}LINK  (retries on last TX — no RSSI on this chip){RESET}")
+    if math.isnan(arc_cnt):
+        lines.append(f"    {RED}  ---  {RESET}")
+    else:
+        n = int(arc_cnt)
+        link_color = GREEN if n <= 2 else (YELLOW if n <= 7 else RED)
+        lines.append(f"    {link_color}{n:>2}/15{RESET}  "
+                     f"{link_color}{bar(n, 0, 15)}{RESET}  0=clean 15=struggling")
+    lines.append("")
+
     lines.append(f"  {DIM}{'-' * 42}{RESET}")
 
     age = time.time() - stats.get("last_rx", 0)
@@ -176,7 +238,32 @@ def render(data: dict, stats: dict):
         f"Last: {age_color}{age_str}{RESET}  "
         f"{DIM}Port: {stats.get('port', '?')}{RESET}"
     )
-    lines.append(f"  {DIM}Ctrl+C to quit{RESET}")
+    lines.append("")
+
+    # --- control panel: applied setpoints + command entry -----------------
+    max_iset = data.get("max_iset_mA",     float("nan"))
+    pperiod  = data.get("purge_period_ms", float("nan"))
+    ptime    = data.get("purge_time_ms",   float("nan"))
+
+    def applied(v, unit):
+        return f"{RED}--{RESET}" if math.isnan(v) else f"{GREEN}{int(v)}{RESET} {unit}"
+
+    lines.append(f"  {BOLD}{CYAN}CONTROL{RESET}  {DIM}applied on board:{RESET}")
+    lines.append(f"    max_iset {applied(max_iset, 'mA'):<22}"
+                 f"purge_period {applied(pperiod, 'ms'):<22}"
+                 f"purge_time {applied(ptime, 'ms')}")
+    lines.append(f"  {DIM}cmds: iset <0-10000> | pp <1000-40000> | pt <50-500> | q=quit{RESET}")
+
+    if ctrl.get("input_ok"):
+        status = ctrl.get("status", "")
+        if status:
+            scolor = RED if ctrl.get("status_err") else GREEN
+            lines.append(f"    {scolor}{status}{RESET}")
+        else:
+            lines.append("")
+        lines.append(f"  {BOLD}> {ctrl.get('buffer', '')}{RESET}█")
+    else:
+        lines.append(f"  {DIM}(interactive control needs Windows; Ctrl+C to quit){RESET}")
 
     return "\n".join(lines)
 
@@ -189,7 +276,7 @@ def parse_line(line: str):
         return {"_error": "RADIO_INIT_FAIL — check nRF24 wiring"}
 
     parts = line.split(",")
-    if len(parts) != 10:
+    if len(parts) != 14:
         return None
 
     try:
@@ -203,11 +290,17 @@ def parse_line(line: str):
         pressH = float(parts[6])
         fan1   = float(parts[7])
         tmotor = float(parts[8])
-        reset_cause = float(parts[9].strip())
+        reset_cause  = float(parts[9])
+        max_iset     = float(parts[10])
+        purge_period = float(parts[11])
+        purge_time   = float(parts[12])
+        arc_cnt      = float(parts[13].strip())
         return {"iac_mA": iac, "ibat_mA": ibat, "vac_mV": vac,
                 "vbat_mV": vbat, "iset_mA": iset, "temp_C": temp,
                 "pressH_mbar": pressH, "fan1_pwm": fan1,
-                "Tmotor_cdeg": tmotor, "reset_cause": reset_cause}
+                "Tmotor_cdeg": tmotor, "reset_cause": reset_cause,
+                "max_iset_mA": max_iset, "purge_period_ms": purge_period,
+                "purge_time_ms": purge_time, "arc_cnt": arc_cnt}
     except ValueError:
         return None
 
@@ -222,6 +315,8 @@ def main():
 
     data  = {}
     stats = {"rx": 0, "last_rx": 0, "port": port}
+    ctrl  = {"buffer": "", "status": "", "status_err": False,
+             "input_ok": sys.platform == "win32"}
     error_msg = ""
 
     # Enable ANSI on Windows
@@ -232,28 +327,58 @@ def main():
 
     print(f"Connecting to {port}...")
 
+    def handle_keys(ser):
+        """Feed keystrokes into the command buffer; send on Enter."""
+        for ch in read_keys():
+            if ch in ("\r", "\n"):
+                try:
+                    wire, msg, err = make_command(ctrl["buffer"])
+                except KeyboardInterrupt:
+                    raise
+                if wire:
+                    ser.write(wire.encode("ascii"))
+                ctrl["status"], ctrl["status_err"] = msg, err
+                ctrl["buffer"] = ""
+            elif ch in ("\x08", "\x7f"):            # backspace
+                ctrl["buffer"] = ctrl["buffer"][:-1]
+            elif ch == "\x1b":                       # Esc clears
+                ctrl["buffer"] = ""
+            elif ch.isprintable():
+                ctrl["buffer"] += ch
+
     while True:
         try:
-            with serial.Serial(port, 115200, timeout=0.5) as ser:
+            with serial.Serial(port, 115200, timeout=0) as ser:
                 error_msg = ""
+                buf = b""
+                last_draw = 0.0
                 while True:
-                    raw = ser.readline()
-                    if raw:
-                        line = raw.decode("ascii", errors="replace").strip()
-                        parsed = parse_line(line)
-                        if parsed:
-                            if "_error" in parsed:
-                                error_msg = parsed["_error"]
-                            elif "_status" not in parsed:
-                                data.update(parsed)
-                                stats["rx"] += 1
-                                stats["last_rx"] = time.time()
+                    handle_keys(ser)
 
-                    # Redraw every cycle (even on timeout, to update the age counter)
-                    out = CLEAR + render(data, stats)
-                    if error_msg:
-                        out += f"\n\n  {RED}! {error_msg}{RESET}"
-                    print(out, end="", flush=True)
+                    chunk = ser.read(256)
+                    if chunk:
+                        buf += chunk
+                        while b"\n" in buf:
+                            raw, buf = buf.split(b"\n", 1)
+                            line = raw.decode("ascii", errors="replace").strip()
+                            parsed = parse_line(line)
+                            if parsed:
+                                if "_error" in parsed:
+                                    error_msg = parsed["_error"]
+                                elif "_status" not in parsed:
+                                    data.update(parsed)
+                                    stats["rx"] += 1
+                                    stats["last_rx"] = time.time()
+
+                    now = time.time()
+                    if now - last_draw >= 0.1:       # redraw at ~10 Hz
+                        last_draw = now
+                        out = CLEAR + render(data, stats, ctrl)
+                        if error_msg:
+                            out += f"\n\n  {RED}! {error_msg}{RESET}"
+                        print(out, end="", flush=True)
+
+                    time.sleep(0.01)
 
         except serial.SerialException as e:
             error_msg = str(e)

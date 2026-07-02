@@ -15,6 +15,7 @@
 #include "main.h"
 #include "nrf24_conncheck.h"
 #include <stdint.h>
+#include <string.h>
 
 extern SPI_HandleTypeDef hspi1;
 #define NRF_SPI   (&hspi1)
@@ -33,7 +34,9 @@ static const uint8_t PIPE_ADDR[ADDR_LEN] = {0x31, 0x4E, 0x6F, 0x64, 0x65};
 /* ---- nRF24 commands / registers ----------------------------------------- */
 #define R_REGISTER     0x00
 #define W_REGISTER     0x20
+#define R_RX_PAYLOAD   0x61
 #define W_TX_PAYLOAD   0xA0
+#define R_RX_PL_WID    0x60
 #define FLUSH_TX       0xE1
 #define FLUSH_RX       0xE2
 #define NRF_NOP        0xFF
@@ -50,7 +53,9 @@ static const uint8_t PIPE_ADDR[ADDR_LEN] = {0x31, 0x4E, 0x6F, 0x64, 0x65};
 #define REG_TX_ADDR    0x10
 #define REG_DYNPD      0x1C
 #define REG_FEATURE    0x1D
+#define REG_OBSERVE_TX 0x08
 
+#define STAT_RX_DR   (1u << 6)
 #define STAT_TX_DS   (1u << 5)
 #define STAT_MAX_RT  (1u << 4)
 
@@ -124,9 +129,9 @@ static uint8_t nrf_init(void)
     nrf_write_reg(REG_SETUP_AW,   0x03);         /* 5-byte address */
     nrf_write_reg(REG_SETUP_RETR, 0x55);         /* ARD 1500 us, 5 retries */
     nrf_write_reg(REG_RF_CH,      RF_CHANNEL);
-    nrf_write_reg(REG_RF_SETUP,   0x22);         /* 250 kbps, -12 dBm */
-    nrf_write_reg(REG_FEATURE,    0x04);         /* EN_DPL (dynamic payload) */
-    nrf_write_reg(REG_DYNPD,      0x01);
+    nrf_write_reg(REG_RF_SETUP,   0x26);         /* 250 kbps, 0 dBm (MAX) */
+    nrf_write_reg(REG_FEATURE,    0x06);         /* EN_DPL | EN_ACK_PAY */
+    nrf_write_reg(REG_DYNPD,      0x01);         /* dynamic payload on pipe0 */
 
     nrf_write_addr(REG_TX_ADDR,    PIPE_ADDR);
     nrf_write_addr(REG_RX_ADDR_P0, PIPE_ADDR);   /* P0 == TX so ACKs are heard */
@@ -135,12 +140,44 @@ static uint8_t nrf_init(void)
     nrf_simple_cmd(FLUSH_TX);
     nrf_simple_cmd(FLUSH_RX);
 
-    return (nrf_read_reg(REG_CONFIG) == 0x0E) && (nrf_read_reg(REG_RF_SETUP) == 0x22);
+    return (nrf_read_reg(REG_CONFIG) == 0x0E) && (nrf_read_reg(REG_RF_SETUP) == 0x26);
 }
+
+/* ---- read a received ACK payload into g_ack_buf ------------------------- */
+static uint8_t g_ack_buf[32];
+static uint8_t g_ack_len = 0;
+
+static void nrf_read_ack_payload(void)
+{
+    g_ack_len = 0;
+
+    /* width of the payload waiting at the top of the RX FIFO */
+    csn_low();
+    spi_byte(R_RX_PL_WID);
+    uint8_t w = spi_byte(NRF_NOP);
+    csn_high();
+
+    if (w == 0 || w > 32) {                      /* corrupt width → discard */
+        nrf_simple_cmd(FLUSH_RX);
+        return;
+    }
+
+    csn_low();
+    spi_byte(R_RX_PAYLOAD);
+    for (uint8_t i = 0; i < w; i++) g_ack_buf[i] = spi_byte(NRF_NOP);
+    csn_high();
+    g_ack_len = w;
+}
+
+/* ---- ARC_CNT (retries needed for the last TX) — link-quality proxy ------
+ * The nRF24L01+ has no RSSI; OBSERVE_TX bits[3:0] count auto-retransmits
+ * for the most recent send. 0 = clean link, 15 = maxed out (may have failed). */
+static volatile uint8_t g_arc_cnt = 0;
 
 /* ---- send a multi-byte payload; returns 1 if acknowledged --------------- */
 static uint8_t nrf_send_payload(const uint8_t *data, uint8_t len)
 {
+    g_ack_len = 0;
     nrf_write_reg(REG_STATUS, 0x70);
     csn_low();
     spi_byte(W_TX_PAYLOAD);
@@ -156,10 +193,18 @@ static uint8_t nrf_send_payload(const uint8_t *data, uint8_t len)
         if (st & (STAT_TX_DS | STAT_MAX_RT)) break;
     } while ((HAL_GetTick() - t0) < 25);
 
+    g_arc_cnt = nrf_read_reg(REG_OBSERVE_TX) & 0x0F;
+
     if (st & STAT_MAX_RT) {
         nrf_write_reg(REG_STATUS, STAT_MAX_RT);
         nrf_simple_cmd(FLUSH_TX);
         return 0;
+    }
+
+    /* TX acknowledged. If the receiver attached an ACK payload, RX_DR is set
+     * and the data is waiting in the RX FIFO — pull it out before clearing. */
+    if (st & STAT_RX_DR) {
+        nrf_read_ack_payload();
     }
     nrf_write_reg(REG_STATUS, 0x70);
     return (st & STAT_TX_DS) ? 1 : 0;
@@ -187,16 +232,37 @@ uint8_t nrf_telem_init(void)
     return 0;
 }
 
-void nrf_telem_poll(const TelemetryPacket_t *pkt)
+/* Retry count for the last completed TX (0-15) — link-quality proxy. */
+uint8_t nrf_get_arc_cnt(void)
 {
-    if (!g_nrf_present) return;
+    return g_arc_cnt;
+}
+
+uint8_t nrf_telem_poll(const TelemetryPacket_t *pkt, ControlPacket_t *ctrl_out)
+{
+    if (!g_nrf_present) return 0;
 
     static uint32_t next = 0;
     uint32_t now = HAL_GetTick();
-    if ((int32_t)(now - next) < 0) return;
+    if ((int32_t)(now - next) < 0) return 0;
     next = now + 1000;                           /* 1 Hz */
 
     /* STM32 (LE) + packed struct → cast directly, no manual byte shuffle.
      * Adding a new field to TelemetryPacket_t needs no changes here. */
-    if (nrf_send_payload((const uint8_t *)pkt, sizeof(*pkt))) g_nrf_ok++; else g_nrf_fail++;
+    uint8_t got = 0;
+    if (nrf_send_payload((const uint8_t *)pkt, sizeof(*pkt))) {
+        g_nrf_ok++;
+        /* A control command may have ridden back in the ACK payload. */
+        if (ctrl_out && g_ack_len == sizeof(ControlPacket_t)) {
+            ControlPacket_t tmp;
+            memcpy(&tmp, g_ack_buf, sizeof(tmp));
+            if (tmp.magic == CTRL_MAGIC) {
+                *ctrl_out = tmp;
+                got = 1;
+            }
+        }
+    } else {
+        g_nrf_fail++;
+    }
+    return got;
 }
