@@ -146,6 +146,8 @@ def render(data: dict, stats: dict, ctrl: dict):
     lines.append(f"{BOLD}{CYAN}+==========================================+{RESET}")
     lines.append("")
 
+    vac = vac + 250
+
     lines.append(f"  {CYAN}VAC  (input voltage){RESET}")
     lines.append(f"    {fmt_val(vac/1000 if not math.isnan(vac) else float('nan'), 'V', 2)}  "
                  f"{bar(vac, 4000, 15000)}  4-15 V")
@@ -162,6 +164,8 @@ def render(data: dict, stats: dict, ctrl: dict):
     lines.append(f"    {fmt_val(PowerCell, 'W')}  "
                  f"{bar(PowerCell, 0, 45)}  0-45 W")
     lines.append("")
+
+    vbat = vbat + 250
 
     lines.append(f"  {CYAN}VBAT (capacitor voltage){RESET}")
     lines.append(f"    {fmt_val(vbat/1000 if not math.isnan(vbat) else float('nan'), 'V', 2)}  "

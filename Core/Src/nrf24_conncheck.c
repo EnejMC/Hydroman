@@ -245,7 +245,7 @@ uint8_t nrf_telem_poll(const TelemetryPacket_t *pkt, ControlPacket_t *ctrl_out)
     static uint32_t next = 0;
     uint32_t now = HAL_GetTick();
     if ((int32_t)(now - next) < 0) return 0;
-    next = now + 1000;                           /* 1 Hz */
+    next = now + 50;                             /* 20 Hz */
 
     /* STM32 (LE) + packed struct → cast directly, no manual byte shuffle.
      * Adding a new field to TelemetryPacket_t needs no changes here. */
