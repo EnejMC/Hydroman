@@ -216,7 +216,7 @@ static void apply_control(const ControlPacket_t *c)
 uint8_t fan_speed(uint8_t temp_celica, uint8_t min_pwm, uint8_t max_pwm, uint8_t target_temp){
 	static uint8_t slope = 1;
 	static uint8_t fan_pwm = 0;
-	static uint32_t ramp_interval = 20;
+	static uint32_t ramp_interval = 40;	//20
 	static uint8_t min_hys = 40;
 	static uint8_t max_hys = 0;
 	min_hys = target_temp;
