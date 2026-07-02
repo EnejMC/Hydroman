@@ -83,6 +83,13 @@ def render(data: dict, stats: dict):
                  f"{bar(iac, 0, 6000)}  0-6 A")
     lines.append("")
 
+    PowerCell = (vac/1000) * (iac/1000)
+
+    lines.append(f"  {CYAN}PAC  (Cell power){RESET}")
+    lines.append(f"    {fmt_val(PowerCell, 'W')}  "
+                 f"{bar(PowerCell, 0, 45)}  0-45 W")
+    lines.append("")
+
     lines.append(f"  {CYAN}VBAT (capacitor voltage){RESET}")
     lines.append(f"    {fmt_val(vbat/1000 if not math.isnan(vbat) else float('nan'), 'V', 2)}  "
                  f"{bar(vbat, 10000, 14000)}  10-14 V")
@@ -91,6 +98,13 @@ def render(data: dict, stats: dict):
     lines.append(f"  {CYAN}IBAT (battery/cap current){RESET}")
     lines.append(f"    {fmt_val(ibat, 'mA')}  "
                  f"{bar(ibat, 0, 10000)}  0-10 A")
+    lines.append("")
+
+    PowerCap = (vbat/1000) * (ibat/1000)
+
+    lines.append(f"  {CYAN}PBAT  (Cap power){RESET}")
+    lines.append(f"    {fmt_val(PowerCap, 'W')}  "
+                 f"{bar(PowerCap, 0, 45)}  0-45 W")
     lines.append("")
 
     lines.append(f"  {CYAN}ISET (input current setpoint){RESET}")

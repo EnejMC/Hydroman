@@ -38,7 +38,7 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 #define MIN_PURGE_PERIOD 10000 //10000
-#define PURGE_LENGTH 300
+#define PURGE_LENGTH 100
 
 #define SERIES_RESISTOR 10000.0f
 #define NOMINAL_RESISTANCE 10000.0f
