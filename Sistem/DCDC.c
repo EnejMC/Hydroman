@@ -130,7 +130,7 @@ uint8_t DCDC_routine(	uint16_t *vac_mV, uint16_t *iac_mA,
 	//želimo da je prvi sunek toka kar se da majhen, in potem ramp up do maksimuma
 	//preverimo če napetost na kondijih pade pod 11.5V, če ja dvignemo tok
 	if(*vbat_mV < 11500){
-		*iset_mA = DCDC_currentRamp(max_iset, 50, 50);
+		*iset_mA = DCDC_currentRamp(max_iset, 50, 10);
 	}	else if (*vbat_mV > 11700){
 		*iset_mA = DCDC_currentRamp(low_iset, 50, 5);
 	}
