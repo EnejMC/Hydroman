@@ -379,7 +379,7 @@ int main(void)
 	    tpkt.Tmotor_cdeg = (uint8_t)(tempM + 0.5f);
 	    tpkt.pressH_mbar = pressH2;
 	    //tpkt.Tmotor_cdeg = tempM;
-	    tpkt.fan1_pwm    = fan_speed(temp, 20, 100, 58);
+	    tpkt.fan1_pwm    = fan_speed(temp, 20, 100, 55);
 	    tpkt.temp_cdeg = temp;
 	    tpkt.reset_cause = g_reset_cause;
 	    /* echo applied setpoints so the PC can confirm control changes */
