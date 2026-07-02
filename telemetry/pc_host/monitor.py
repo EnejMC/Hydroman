@@ -48,6 +48,27 @@ def bar(value, lo, hi, width=20):
     return "[" + "#" * filled + "-" * (width - filled) + "]"
 
 
+# Reset-cause bitmask — must match RSTF_* in Core/Src/main.c
+RESET_FLAGS = [
+    (0x01, "IWDG watchdog reset"),   # firmware hung — the one to watch for
+    (0x02, "WWDG watchdog reset"),
+    (0x04, "Software reset"),
+    (0x08, "NRST pin reset"),
+    (0x10, "Power-on / brown-out"),
+    (0x20, "Low-power / option-byte"),
+]
+
+
+def decode_reset_cause(code):
+    """Turn the reset-cause bitmask into readable names.
+    Returns (list_of_names, is_watchdog)."""
+    code = int(code)
+    names = [name for bit, name in RESET_FLAGS if code & bit]
+    if not names:
+        names = ["(none reported)"] if code == 0 else [f"unknown 0x{code:02X}"]
+    return names, bool(code & 0x01)
+
+
 def render(data: dict, stats: dict):
     """Render the full dashboard to a string (printed all at once to avoid flicker)."""
     lines = []
@@ -138,10 +159,11 @@ def render(data: dict, stats: dict):
     lines.append(f"  {CYAN}RESET CAUSE{RESET}")
     if math.isnan(reset_cause):
         lines.append(f"    {RED}  ---  {RESET}")
-    elif int(reset_cause) & 0x01:
-        lines.append(f"    {RED}IWDG watchdog reset{RESET} (0x{int(reset_cause):02X})")
     else:
-        lines.append(f"    0x{int(reset_cause):02X}")
+        names, is_wdt = decode_reset_cause(reset_cause)
+        color = RED if is_wdt else GREEN
+        lines.append(f"    {color}0x{int(reset_cause):02X}{RESET}  "
+                     f"{color}{', '.join(names)}{RESET}")
     lines.append("")
 
     lines.append(f"  {DIM}{'-' * 42}{RESET}")
