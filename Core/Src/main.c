@@ -37,8 +37,8 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-#define MIN_PURGE_PERIOD 10000 //10000
-#define PURGE_LENGTH 100
+#define MIN_PURGE_PERIOD 20000 //10000
+#define PURGE_LENGTH 150
 
 #define SERIES_RESISTOR 10000.0f
 #define NOMINAL_RESISTANCE 10000.0f
@@ -115,7 +115,7 @@ static uint16_t adc_read_ch(uint32_t channel)
     ADC_ChannelConfTypeDef cfg = {
         .Channel      = channel,
         .Rank         = ADC_REGULAR_RANK_1,
-        .SamplingTime = ADC_SAMPLETIME_47CYCLES_5, //increase to 614 cycles
+        .SamplingTime = ADC_SAMPLETIME_247CYCLES_5, //increase to 614 cycles
         .SingleDiff   = ADC_SINGLE_ENDED,
         .OffsetNumber = ADC_OFFSET_NONE,
         .Offset       = 0,
@@ -184,14 +184,13 @@ static uint16_t read_reset_cause(void)
 }
 
 
-uint8_t fan_speed(uint8_t temp_celica, uint8_t min_pwm, uint8_t target_temp){
+uint8_t fan_speed(uint8_t temp_celica, uint8_t min_pwm, uint8_t max_pwm, uint8_t target_temp){
 	static uint8_t slope = 1;
 	static uint8_t fan_pwm = 0;
-	static uint8_t max_pwm = 100;
 	static uint32_t ramp_interval = 20;
 	static uint8_t min_hys = 40;
 	static uint8_t max_hys = 0;
-	min_hys = target_temp - 5;
+	min_hys = target_temp;
 	max_hys = target_temp;
 
 
@@ -351,7 +350,7 @@ int main(void)
 	    tpkt.Tmotor_cdeg = (uint8_t)(tempM + 0.5f);
 	    tpkt.pressH_mbar = pressH2;
 	    //tpkt.Tmotor_cdeg = tempM;
-	    tpkt.fan1_pwm    = fan_speed(temp, 50, 55);
+	    tpkt.fan1_pwm    = fan_speed(temp, 20, 100, 58);
 	    tpkt.temp_cdeg = temp;
 	    tpkt.reset_cause = g_reset_cause;
 
