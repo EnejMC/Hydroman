@@ -1,0 +1,13 @@
+Pregled sezone in dirke 2026
+
+Telemetrija dela ampak rabi izboljšanje pošiljanja paketov in prikaz grafov. Lahko tudi samo shranjevanje v .csv.
+
+Kontrolno vezje dela bp, izberi samo nove manjše konektorje in dodaj reset gumb. Lahko napajanje na switcher.
+
+DCDC vezje dela super, validiraj meritve toka in napetosti. Izberi boljše in manjše konektorje.
+
+
+
+
+Lp
+Aljaž
