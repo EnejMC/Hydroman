@@ -11,3 +11,9 @@ DCDC vezje dela super, validiraj meritve toka in napetosti. Izberi boljše in ma
 
 Lp
 Aljaž
+
+
+Za DCDC dodelat kodo za nastavitev, če mu zmanjka napajanja se včasih ne nastavi pravilno.
+
+Lp
+Enej
