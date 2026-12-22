@@ -15,6 +15,10 @@ Signals (Float64):
     fan1_pwm    — fan 1 PWM count
     Tmotor_cdeg — motor NTC temp      [°C]
     reset_cause — RCC reset-cause bitmask (bit0=IWDG watchdog reset)
+    max_iset_mA     — applied input-current ceiling  [mA]
+    purge_period_ms — applied purge period           [ms]
+    purge_time_ms   — applied purge (valve-open) time [ms]
+    arc_cnt         — retries for previous TX (0-15); link-quality proxy
 
 DewesoftX — add BOTH connections:
     daq.ns://127.0.0.1:7420       (native streaming — actual data)
@@ -49,6 +53,10 @@ CHANNEL_DEFS = [
     ("fan1_pwm",     "",     "Fan 1 PWM count"),
     ("Tmotor_cdeg",  "degC", "Motor temperature (NTC)"),
     ("reset_cause",  "",     "Reset cause bitmask (bit0=IWDG)"),
+    ("max_iset_mA",     "mA", "Applied max input-current setpoint"),
+    ("purge_period_ms", "ms", "Applied purge period"),
+    ("purge_time_ms",   "ms", "Applied purge time"),
+    ("arc_cnt",         "",   "Link retries for previous TX (0-15)"),
 ]
 
 
@@ -116,7 +124,7 @@ class PicoBridge:
             return
 
         parts = line.split(",")
-        if len(parts) != 10:
+        if len(parts) != 14:
             print(f"[bad]    {line!r}")
             return
 
@@ -131,7 +139,11 @@ class PicoBridge:
             pressH = float(parts[6])
             fan1   = float(parts[7])
             tmotor = float(parts[8])
-            reset_cause = float(parts[9].strip())
+            reset_cause  = float(parts[9])
+            max_iset     = float(parts[10])
+            purge_period = float(parts[11])
+            purge_time   = float(parts[12])
+            arc_cnt      = float(parts[13].strip())
         except ValueError:
             print(f"[parse]  {line!r}")
             return
@@ -146,6 +158,10 @@ class PicoBridge:
         self._channels.push("fan1_pwm",    fan1)
         self._channels.push("Tmotor_cdeg", tmotor)
         self._channels.push("reset_cause", reset_cause)
+        self._channels.push("max_iset_mA",     max_iset)
+        self._channels.push("purge_period_ms", purge_period)
+        self._channels.push("purge_time_ms",   purge_time)
+        self._channels.push("arc_cnt",         arc_cnt)
 
         print(
             f"IAC={iac:>6.0f} mA  "
@@ -157,7 +173,8 @@ class PicoBridge:
             f"PRESS={pressH:>5.0f} mbar  "
             f"FAN={fan1:>5.0f}  "
             f"TMOTOR={tmotor:>3.0f} °C  "
-            f"RST={'IWDG' if int(reset_cause) & 0x01 else int(reset_cause)}"
+            f"RST={'IWDG' if int(reset_cause) & 0x01 else int(reset_cause)}  "
+            f"ARC={arc_cnt:>2.0f}/15"
         )
 
 
