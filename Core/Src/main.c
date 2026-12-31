@@ -23,6 +23,7 @@
 /* USER CODE BEGIN Includes */
 #include "DCDC.h"
 #include "bq25756e.h"
+#include "opravki.h"
 #include "timing_utils.h"
 #include <stdio.h>
 #include "mlx90614.h"
@@ -75,7 +76,6 @@ UART_HandleTypeDef huart3;
 /* USER CODE BEGIN PV */
 static MLX90614_t mlx;
 //static char uart_buf[64];
-static uint8_t purging = 0;
 uint16_t low_iset_set = 1500;
 uint16_t max_iset_set = 6500;
 
@@ -84,7 +84,6 @@ uint16_t max_iset_set = 6500;
 uint16_t purge_period_ms = MIN_PURGE_PERIOD;
 uint16_t purge_time_ms   = PURGE_LENGTH;
 
-stopwatch_handle_t stopwatch1;
 stopwatch_handle_t stopwatch_fan;
 
 //int16_t FAN_PWM = 50;	//should be in % pwm for fan
@@ -213,33 +212,6 @@ static void apply_control(const ControlPacket_t *c)
 }
 
 
-uint8_t fan_speed(uint8_t temp_celica, uint8_t min_pwm, uint8_t max_pwm, uint8_t target_temp){
-	static uint8_t slope = 1;
-	static uint8_t fan_pwm = 0;
-	static uint32_t ramp_interval = 40;	//20
-	static uint8_t min_hys = 40;
-	static uint8_t max_hys = 0;
-	min_hys = target_temp;
-	max_hys = target_temp;
-
-
-	if((temp_celica > max_hys) && (fan_pwm != max_pwm) && TIMUT_stopwatch_has_X_ms_passed(&stopwatch_fan, ramp_interval)){
-		//ramp-up fan
-		fan_pwm += slope;
-		TIMUT_stopwatch_set_time_mark(&stopwatch_fan);
-
-	} else if ((temp_celica < min_hys) && (fan_pwm != min_pwm) && TIMUT_stopwatch_has_X_ms_passed(&stopwatch_fan, ramp_interval)){
-		//ramp_down fan
-		fan_pwm -= slope;
-		TIMUT_stopwatch_set_time_mark(&stopwatch_fan);
-	}
-
-	  uint16_t ccr2_fan = (uint16_t)(2000L * fan_pwm / 100);
-	  __HAL_TIM_SET_COMPARE(&htim15, TIM_CHANNEL_2, ccr2_fan);
-
-	return fan_pwm;
-}
-
 uint8_t IR_read() {
 	float temp;
 	static float temph2_state  = 0.0f;
@@ -338,23 +310,6 @@ int main(void)
 		  //__HAL_TIM_SET_COMPARE(&htim15, TIM_CHANNEL_2, ccr2_fan);
 
 
-//		 DCDC_init(&hi2c2);
-//		 DCDC_routine();
-
-		//PURGE
-		//Purganje na osnovi pretečenega časa
-
-		if(TIMUT_stopwatch_has_X_ms_passed(&stopwatch1, purge_period_ms)){
-			HAL_GPIO_WritePin(purge_valve_GPIO_Port, purge_valve_Pin, GPIO_PIN_SET);
-			TIMUT_stopwatch_set_time_mark(&stopwatch1);
-			purging = 1;
-		}
-		if(purging && TIMUT_stopwatch_has_X_ms_passed(&stopwatch1, purge_time_ms)){
-			HAL_GPIO_WritePin(purge_valve_GPIO_Port, purge_valve_Pin, GPIO_PIN_RESET);
-			TIMUT_stopwatch_set_time_mark(&stopwatch1);
-			purging = 0;
-		}
-
 	    /* --- read sensor values -------------------------------------------- */
 	    //TelemetryPacket_t tpkt = {0};
 	    //DCDC_get_measurements(&tpkt.vac_mV, &tpkt.iac_mA, &tpkt.vbat_mV, &tpkt.ibat_mA);
@@ -406,6 +361,29 @@ int main(void)
 	    /* Kick the watchdog: if the loop hangs (e.g. stuck I2C) for longer
 	     * than the IWDG timeout (~4 s) the MCU resets instead of freezing. */
 	    HAL_IWDG_Refresh(&hiwdg);
+
+	    //psevdo koda za 2027
+	    /*
+	     * neki scheduler
+	     * števec šteje do x,
+	     * switch case izbira trentuni task
+	     *
+	     * taski:
+	     * preveri stanje dcdc
+	     * preveri senzorje (en senzor per call?)
+	     * preveri ir senzor
+	     * preveri tlačni senzor
+	     * preveri senzor vlage
+	     * poziv na can
+	     * poslji na telemetrijo
+	     * nastavi ventile
+	     * nastavi ventilatorje
+	     * poslji stanje na usb(če povezan)
+	     *
+	     *
+	     *
+	     */
+
 
     /* USER CODE END WHILE */
 
